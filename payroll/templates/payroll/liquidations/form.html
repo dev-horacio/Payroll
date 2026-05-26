@@ -1,0 +1,248 @@
+{% extends "payroll/base.html" %}
+{% block title %}{{ titulo }}{% endblock %}
+{% block page_title %}{{ titulo }}{% endblock %}
+
+{% block topbar_actions %}
+  <a href="{% url 'payroll:liquidation-list' %}" class="btn btn-outline-secondary btn-sm">
+    <i class="bi bi-arrow-left me-1"></i>Volver
+  </a>
+{% endblock %}
+
+{% block content %}
+<form method="post" novalidate>
+  {% csrf_token %}
+
+  {# Non-field errors #}
+  {% if form.non_field_errors %}
+  <div class="alert alert-danger">
+    {% for error in form.non_field_errors %}{{ error }}{% endfor %}
+  </div>
+  {% endif %}
+
+  <div class="row g-3">
+
+    {# Identificación — only shown on create #}
+    {% if is_create %}
+    <div class="col-12">
+      <div class="card">
+        <div class="card-header fw-semibold"><i class="bi bi-person me-1"></i>Identificación</div>
+        <div class="card-body">
+          <div class="row g-3">
+            <div class="col-md-6">
+              <label class="form-label" for="{{ form.empleado.id_for_label }}">{{ form.empleado.label }}</label>
+              {{ form.empleado }}
+              {% if form.empleado.errors %}<div class="invalid-feedback d-block">{{ form.empleado.errors.0 }}</div>{% endif %}
+            </div>
+            <div class="col-md-3">
+              <label class="form-label" for="{{ form.mes.id_for_label }}">{{ form.mes.label }}</label>
+              {{ form.mes }}
+              {% if form.mes.errors %}<div class="invalid-feedback d-block">{{ form.mes.errors.0 }}</div>{% endif %}
+            </div>
+            <div class="col-md-3">
+              <label class="form-label" for="{{ form.anio.id_for_label }}">{{ form.anio.label }}</label>
+              {{ form.anio }}
+              {% if form.anio.errors %}<div class="invalid-feedback d-block">{{ form.anio.errors.0 }}</div>{% endif %}
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    {% else %}
+    {# Read-only header for update #}
+    <div class="col-12">
+      <div class="alert alert-info py-2 mb-0">
+        <i class="bi bi-info-circle me-1"></i>
+        Editando liquidación de <strong>{{ liquidacion.empleado.nombre_completo }}</strong>
+        · Período: <strong>{{ liquidacion.mes|stringformat:"02d" }}/{{ liquidacion.anio }}</strong>
+      </div>
+    </div>
+    {% endif %}
+
+    {# Asistencia #}
+    <div class="col-md-6">
+      <div class="card h-100">
+        <div class="card-header fw-semibold"><i class="bi bi-calendar-check me-1"></i>Asistencia</div>
+        <div class="card-body">
+          <div class="row g-3">
+            <div class="col-sm-4">
+              <label class="form-label" for="{{ form.dias_ausencia.id_for_label }}">{{ form.dias_ausencia.label }}</label>
+              {{ form.dias_ausencia }}
+              {% if form.dias_ausencia.errors %}<div class="invalid-feedback d-block">{{ form.dias_ausencia.errors.0 }}</div>{% endif %}
+            </div>
+            <div class="col-sm-4">
+              <label class="form-label" for="{{ form.dias_licencia.id_for_label }}">{{ form.dias_licencia.label }}</label>
+              {{ form.dias_licencia }}
+              {% if form.dias_licencia.errors %}<div class="invalid-feedback d-block">{{ form.dias_licencia.errors.0 }}</div>{% endif %}
+            </div>
+            <div class="col-sm-4">
+              <label class="form-label" for="{{ form.horas_atrasos.id_for_label }}">{{ form.horas_atrasos.label }}</label>
+              {{ form.horas_atrasos }}
+              {% if form.horas_atrasos.errors %}<div class="invalid-feedback d-block">{{ form.horas_atrasos.errors.0 }}</div>{% endif %}
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    {# Haberes #}
+    <div class="col-md-6">
+      <div class="card h-100">
+        <div class="card-header fw-semibold"><i class="bi bi-cash me-1"></i>Haberes</div>
+        <div class="card-body">
+          <div class="row g-3">
+            <div class="col-sm-6">
+              <label class="form-label" for="{{ form.sueldo_base.id_for_label }}">{{ form.sueldo_base.label }}</label>
+              {{ form.sueldo_base }}
+              {% if form.sueldo_base.errors %}<div class="invalid-feedback d-block">{{ form.sueldo_base.errors.0 }}</div>{% endif %}
+            </div>
+            <div class="col-sm-6">
+              <label class="form-label" for="{{ form.gratificacion_legal.id_for_label }}">{{ form.gratificacion_legal.label }}</label>
+              {{ form.gratificacion_legal }}
+            </div>
+            <div class="col-sm-6">
+              <label class="form-label" for="{{ form.aguinaldo.id_for_label }}">{{ form.aguinaldo.label }}</label>
+              {{ form.aguinaldo }}
+            </div>
+            <div class="col-sm-6">
+              <label class="form-label" for="{{ form.bono.id_for_label }}">{{ form.bono.label }}</label>
+              {{ form.bono }}
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    {# No imponibles #}
+    <div class="col-md-6">
+      <div class="card h-100">
+        <div class="card-header fw-semibold"><i class="bi bi-cup-hot me-1"></i>Haberes No Imponibles</div>
+        <div class="card-body">
+          <div class="row g-3 mb-3">
+            <div class="col-sm-6">
+              <label class="form-label" for="{{ form.colacion.id_for_label }}">{{ form.colacion.label }}</label>
+              {{ form.colacion }}
+            </div>
+            <div class="col-sm-6">
+              <label class="form-label" for="{{ form.movilizacion.id_for_label }}">{{ form.movilizacion.label }}</label>
+              {{ form.movilizacion }}
+            </div>
+          </div>
+          {# Formset for extra non-imponible items #}
+          {{ item_formset.management_form }}
+          {% for item_form in item_formset %}
+            {% if item_form.instance.tipo == 'NI' or not item_form.instance.pk %}
+            <div class="row g-2 align-items-end border-top pt-2 mt-2 item-row">
+              <div class="col-auto d-none">{{ item_form.tipo }}{{ item_form.id }}</div>
+              <div class="col">
+                <label class="form-label small">Concepto</label>
+                {{ item_form.concepto }}
+              </div>
+              <div class="col-auto" style="width:130px;">
+                <label class="form-label small">Monto ($)</label>
+                {{ item_form.monto }}
+              </div>
+              {% if item_form.can_delete %}
+              <div class="col-auto">
+                <div class="form-check">
+                  {{ item_form.DELETE }}
+                  <label class="form-check-label small text-danger" for="{{ item_form.DELETE.id_for_label }}">Eliminar</label>
+                </div>
+              </div>
+              {% endif %}
+            </div>
+            {% endif %}
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+
+    {# Descuentos adicionales #}
+    <div class="col-md-6">
+      <div class="card h-100">
+        <div class="card-header fw-semibold"><i class="bi bi-dash-circle me-1"></i>Otros Descuentos</div>
+        <div class="card-body">   
+          <div class="row g-3 mb-3">  
+          <div class="col-sm-6">
+            <label class="form-label" for="{{ form.descuento_afp.id_for_label }}">{{ form.descuento_afp.label }}</label>
+            {{ form.descuento_afp }}
+          </div>
+          <div class="col-sm-6">
+            <label class="form-label" for="{{ form.descuento_fondo_salud.id_for_label }}">{{ form.descuento_fondo_salud.label }}</label>
+            {{ form.descuento_fondo_salud }}
+          </div>
+          <div class="col-sm-6">
+            <label class="form-label" for="{{ form.descuento_cesantia.id_for_label }}">{{ form.descuento_cesantia.label }}</label>
+            {{ form.descuento_cesantia }}
+          </div>
+          <div class="col-sm-6">
+            <label class="form-label" for="{{ form.descuento_impuesto_renta.id_for_label }}">{{ form.descuento_impuesto_renta.label }}</label>
+            {{ form.descuento_impuesto_renta }}
+          </div>
+          <div class="col-sm-6">
+            <label class="form-label" for="{{ form.anticipo.id_for_label }}">{{ form.anticipo.label }}</label>
+            {{ form.anticipo }}
+          </div>
+        </div>   
+          {# Formset for extra discount items (DC type) #}
+          {% for item_form in item_formset %}
+            {% if item_form.instance.tipo == 'DC' %}
+            <div class="row g-2 align-items-end border-top pt-2 mt-2 item-row">
+              <div class="col-auto d-none">{{ item_form.tipo }}{{ item_form.id }}</div>
+              <div class="col">
+                <label class="form-label small">Concepto</label>
+                {{ item_form.concepto }}
+              </div>
+              <div class="col-auto" style="width:130px;">
+                <label class="form-label small">Monto ($)</label>
+                {{ item_form.monto }}
+              </div>
+              {% if item_form.can_delete %}
+              <div class="col-auto">
+                <div class="form-check">
+                  {{ item_form.DELETE }}
+                  <label class="form-check-label small text-danger" for="{{ item_form.DELETE.id_for_label }}">Eliminar</label>
+                </div>
+              </div>
+              {% endif %}
+            </div>
+            {% endif %}
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+
+    {# Valor UF — only shown on create if needed #}
+    {% if is_create %}
+    <div class="col-12" id="valor-uf-section">
+      <div class="card border-warning">
+        <div class="card-header fw-semibold text-warning-emphasis bg-warning-subtle">
+          <i class="bi bi-currency-dollar me-1"></i>Valor UF del Período
+        </div>
+        <div class="card-body">
+          <div class="row align-items-end g-3">
+            <div class="col-md-4">
+              <label class="form-label" for="{{ form.valor_uf_input.id_for_label }}">{{ form.valor_uf_input.label }}</label>
+              {{ form.valor_uf_input }}
+              {% if form.valor_uf_input.errors %}<div class="invalid-feedback d-block">{{ form.valor_uf_input.errors.0 }}</div>{% endif %}
+              <div class="form-text">{{ form.valor_uf_input.help_text }}</div>
+            </div>
+            <div class="col-md-8">
+              <small class="text-muted">Si el valor UF para el período ya está registrado en Configuración → Períodos UF, déjelo en blanco.</small>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    {% endif %}
+
+  </div>{# end row #}
+
+  <div class="mt-4 d-flex gap-2">
+    <button type="submit" class="btn btn-primary">
+      <i class="bi bi-check-lg me-1"></i>
+      {% if is_create %}Crear y Calcular{% else %}Guardar y Recalcular{% endif %}
+    </button>
+    <a href="{% url 'payroll:liquidation-list' %}" class="btn btn-outline-secondary">Cancelar</a>
+  </div>
+</form>
+{% endblock %}

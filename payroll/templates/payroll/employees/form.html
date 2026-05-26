@@ -1,0 +1,163 @@
+{% extends "payroll/base.html" %}
+{% block title %}{{ titulo }}{% endblock %}
+{% block page_title %}{{ titulo }}{% endblock %}
+
+{% block topbar_actions %}
+  <a href="{% url 'payroll:employee-list' %}" class="btn btn-sm btn-outline-secondary">
+    <i class="bi bi-arrow-left me-1"></i>Volver al listado
+  </a>
+{% endblock %}
+
+{% block content %}
+<form method="post" novalidate>
+  {% csrf_token %}
+  <div class="row g-3">
+
+    {# Personal data #}
+    <div class="col-12">
+      <div class="card">
+        <div class="card-header"><strong><i class="bi bi-person me-2"></i>Datos Personales</strong></div>
+        <div class="card-body">
+          <div class="row g-3">
+            <div class="col-md-6">
+              <label class="form-label fw-semibold">{{ form.nombre_completo.label }} <span class="text-danger">*</span></label>
+              {{ form.nombre_completo }}
+              {% if form.nombre_completo.errors %}<div class="invalid-feedback d-block">{{ form.nombre_completo.errors.0 }}</div>{% endif %}
+            </div>
+            <div class="col-md-3">
+              <label class="form-label fw-semibold">{{ form.rut.label }} <span class="text-danger">*</span></label>
+              {{ form.rut }}
+              {% if form.rut.errors %}<div class="invalid-feedback d-block">{{ form.rut.errors.0 }}</div>{% endif %}
+              <div class="form-text">{{ form.rut.help_text }}</div>
+            </div>
+            <div class="col-md-3">
+              <label class="form-label fw-semibold">{{ form.fecha_nacimiento.label }} <span class="text-danger">*</span></label>
+              {{ form.fecha_nacimiento }}
+              {% if form.fecha_nacimiento.errors %}<div class="invalid-feedback d-block">{{ form.fecha_nacimiento.errors.0 }}</div>{% endif %}
+            </div>
+            <div class="col-md-5">
+              <label class="form-label fw-semibold">{{ form.email.label }}</label>
+              {{ form.email }}
+              {% if form.email.errors %}<div class="invalid-feedback d-block">{{ form.email.errors.0 }}</div>{% endif %}
+            </div>
+            <div class="col-md-3">
+              <label class="form-label fw-semibold">{{ form.telefono.label }}</label>
+              {{ form.telefono }}
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    {# Work data #}
+    <div class="col-12">
+      <div class="card">
+        <div class="card-header"><strong><i class="bi bi-briefcase me-2"></i>Datos Laborales</strong></div>
+        <div class="card-body">
+          <div class="row g-3">
+            <div class="col-md-4">
+              <label class="form-label fw-semibold">{{ form.cargo.label }} <span class="text-danger">*</span></label>
+              {{ form.cargo }}
+              {% if form.cargo.errors %}<div class="invalid-feedback d-block">{{ form.cargo.errors.0 }}</div>{% endif %}
+            </div>
+            <div class="col-md-3">
+              <label class="form-label fw-semibold">{{ form.fecha_ingreso.label }} <span class="text-danger">*</span></label>
+              {{ form.fecha_ingreso }}
+              {% if form.fecha_ingreso.errors %}<div class="invalid-feedback d-block">{{ form.fecha_ingreso.errors.0 }}</div>{% endif %}
+            </div>
+            <div class="col-md-3">
+              <label class="form-label fw-semibold">{{ form.centro_costo.label }}</label>
+              {{ form.centro_costo }}
+            </div>
+            <div class="col-md-2">
+              <label class="form-label fw-semibold">{{ form.dias_trabajados.label }}</label>
+              {{ form.dias_trabajados }}
+            </div>
+            <div class="col-md-3">
+              <label class="form-label fw-semibold">{{ form.jornada.label }}</label>
+              {{ form.jornada }}
+            </div>
+            <div class="col-md-3">
+              <label class="form-label fw-semibold">{{ form.forma_pago.label }}</label>
+              {{ form.forma_pago }}
+            </div>
+            <div class="col-md-6">
+              <div class="d-flex gap-4 pt-2">
+                <div class="form-check">{{ form.afecto_leyes_sociales }}<label class="form-check-label ms-1">{{ form.afecto_leyes_sociales.label }}</label></div>
+                <div class="form-check">{{ form.afecto_seguro_cesantia }}<label class="form-check-label ms-1">{{ form.afecto_seguro_cesantia.label }}</label></div>
+                <div class="form-check">{{ form.afecto_impuesto_unico }}<label class="form-check-label ms-1">{{ form.afecto_impuesto_unico.label }}</label></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    {# AFP / Salud #}
+    <div class="col-md-6">
+      <div class="card h-100">
+        <div class="card-header"><strong><i class="bi bi-shield-check me-2"></i>AFP y Salud</strong></div>
+        <div class="card-body">
+          <div class="row g-3">
+            <div class="col-7">
+              <label class="form-label fw-semibold">{{ form.nombre_afp.label }} <span class="text-danger">*</span></label>
+              {{ form.nombre_afp }}
+              {% if form.nombre_afp.errors %}<div class="invalid-feedback d-block">{{ form.nombre_afp.errors.0 }}</div>{% endif %}
+            </div>
+            <div class="col-5">
+              <label class="form-label fw-semibold">{{ form.comision_afp.label }}</label>
+              {{ form.comision_afp }}
+              <div class="form-text">{{ form.comision_afp.help_text }}</div>
+            </div>
+            <div class="col-12">
+              <label class="form-label fw-semibold">{{ form.valor_plan_isapre_uf.label }}</label>
+              {{ form.valor_plan_isapre_uf }}
+              <div class="form-text">{{ form.valor_plan_isapre_uf.help_text }}</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    {# Defaults #}
+    <div class="col-md-6">
+      <div class="card h-100">
+        <div class="card-header"><strong><i class="bi bi-calendar-check me-2"></i>Asistencia (Valores por defecto)</strong></div>
+        <div class="card-body">
+          <div class="row g-3">
+            <div class="col-4">
+              <label class="form-label fw-semibold">{{ form.dias_ausencia_default.label }}</label>
+              {{ form.dias_ausencia_default }}
+            </div>
+            <div class="col-4">
+              <label class="form-label fw-semibold">{{ form.dias_licencia_default.label }}</label>
+              {{ form.dias_licencia_default }}
+            </div>
+            <div class="col-4">
+              <label class="form-label fw-semibold">{{ form.horas_atrasos_default.label }}</label>
+              {{ form.horas_atrasos_default }}
+            </div>
+          </div>
+          <p class="text-muted small mt-3 mb-0">Estos valores se usan como punto de partida al crear una liquidación mensual y pueden ajustarse por período.</p>
+        </div>
+      </div>
+    </div>
+
+    {# Non-field errors #}
+    {% if form.non_field_errors %}
+    <div class="col-12">
+      <div class="alert alert-danger">{{ form.non_field_errors }}</div>
+    </div>
+    {% endif %}
+
+    {# Submit #}
+    <div class="col-12 d-flex justify-content-end gap-2">
+      <a href="{% url 'payroll:employee-list' %}" class="btn btn-secondary">Cancelar</a>
+      <button type="submit" class="btn btn-primary">
+        <i class="bi bi-check-lg me-1"></i>{{ boton }}
+      </button>
+    </div>
+
+  </div>
+</form>
+{% endblock %}

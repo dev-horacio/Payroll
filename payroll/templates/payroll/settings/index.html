@@ -1,0 +1,266 @@
+{% extends "payroll/base.html" %}
+{% block title %}Configuración{% endblock %}
+{% block page_title %}Configuración{% endblock %}
+
+{% block content %}
+{# ── Tab nav ─────────────────────────────────────────────────────────────── #}
+<ul class="nav nav-tabs mb-4" id="settingsTabs" role="tablist">
+  <li class="nav-item" role="presentation">
+    <button class="nav-link {% if active_tab == 'empresa' %}active{% endif %}"
+            data-bs-toggle="tab" data-bs-target="#tab-empresa" type="button" role="tab">
+      <i class="bi bi-building me-1"></i>Empresa
+    </button>
+  </li>
+  <li class="nav-item" role="presentation">
+    <button class="nav-link {% if active_tab == 'params' %}active{% endif %}"
+            data-bs-toggle="tab" data-bs-target="#tab-params" type="button" role="tab">
+      <i class="bi bi-sliders me-1"></i>Parámetros Legales
+    </button>
+  </li>
+  <li class="nav-item" role="presentation">
+    <button class="nav-link {% if active_tab == 'tramos' %}active{% endif %}"
+            data-bs-toggle="tab" data-bs-target="#tab-tramos" type="button" role="tab">
+      <i class="bi bi-table me-1"></i>Tramos Impuesto
+    </button>
+  </li>
+  <li class="nav-item" role="presentation">
+    <button class="nav-link {% if active_tab == 'uf' %}active{% endif %}"
+            data-bs-toggle="tab" data-bs-target="#tab-uf" type="button" role="tab">
+      <i class="bi bi-currency-dollar me-1"></i>Períodos UF
+    </button>
+  </li>
+</ul>
+
+<div class="tab-content" id="settingsTabsContent">
+
+  {# ── Tab: Empresa ────────────────────────────────────────────────────── #}
+  <div class="tab-pane fade {% if active_tab == 'empresa' %}show active{% endif %}" id="tab-empresa" role="tabpanel">
+    <div class="card">
+      <div class="card-header fw-semibold">
+        <i class="bi bi-building me-1"></i>Datos de la Empresa
+      </div>
+      <div class="card-body">
+        <form method="post" novalidate>
+          {% csrf_token %}
+          <input type="hidden" name="action" value="empresa">
+          <div class="row g-3">
+            {% for field in empresa_form %}
+            <div class="col-md-6">
+              <label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
+              {{ field }}
+              {% if field.errors %}
+                <div class="invalid-feedback d-block">{{ field.errors|join:", " }}</div>
+              {% endif %}
+            </div>
+            {% endfor %}
+          </div>
+          <div class="mt-3">
+            <button type="submit" class="btn btn-primary">
+              <i class="bi bi-save me-1"></i>Guardar empresa
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  {# ── Tab: Parámetros Legales ─────────────────────────────────────────── #}
+  <div class="tab-pane fade {% if active_tab == 'params' %}show active{% endif %}" id="tab-params" role="tabpanel">
+    <div class="row g-3">
+      <div class="col-md-5">
+        <div class="card">
+          <div class="card-header fw-semibold">
+            <i class="bi bi-plus-circle me-1"></i>Agregar parámetros
+          </div>
+          <div class="card-body">
+            <form method="post" novalidate>
+              {% csrf_token %}
+              <input type="hidden" name="action" value="params">
+              {% for field in params_form %}
+              <div class="mb-3">
+                <label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
+                {{ field }}
+                {% if field.errors %}
+                  <div class="invalid-feedback d-block">{{ field.errors|join:", " }}</div>
+                {% endif %}
+              </div>
+              {% endfor %}
+              <button type="submit" class="btn btn-primary btn-sm">
+                <i class="bi bi-plus me-1"></i>Guardar
+              </button>
+            </form>
+          </div>
+        </div>
+      </div>
+      <div class="col-md-7">
+        <div class="card">
+          <div class="card-header fw-semibold">Historial de parámetros</div>
+          {% if params_list %}
+          <table class="table table-sm mb-0">
+            <thead class="table-light">
+              <tr>
+                <th>Vigente desde</th>
+                <th class="text-end">IMM ($)</th>
+                <th class="text-end">Tope (UF)</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for p in params_list %}
+              <tr {% if forloop.first %}class="table-success fw-semibold"{% endif %}>
+                <td>{{ p.vigente_desde|date:"d/m/Y" }}</td>
+                <td class="text-end">${{ p.imm_mensual|floatformat:0 }}</td>
+                <td class="text-end">{{ p.tope_imponible_uf }} UF</td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+          {% else %}
+          <div class="card-body text-muted small">Sin parámetros registrados.</div>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+  </div>
+
+  {# ── Tab: Tramos Impuesto ────────────────────────────────────────────── #}
+  <div class="tab-pane fade {% if active_tab == 'tramos' %}show active{% endif %}" id="tab-tramos" role="tabpanel">
+    <div class="card">
+      <div class="card-header fw-semibold">
+        <i class="bi bi-table me-1"></i>Tabla de Tramos — Segunda Categoría
+      </div>
+      <div class="card-body">
+        {% if tramos_formset.forms %}
+        <form method="post" novalidate>
+          {% csrf_token %}
+          <input type="hidden" name="action" value="tramos">
+          {{ tramos_formset.management_form }}
+          <div class="table-responsive">
+            <table class="table table-sm">
+              <thead class="table-light">
+                <tr>
+                  <th>Desde (UTM)</th>
+                  <th>Hasta (UTM)</th>
+                  <th>Factor</th>
+                  <th>Descuento (UTM)</th>
+                  <th>UTM vigente ($)</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for form in tramos_formset %}
+                <tr>
+                  {% for hidden in form.hidden_fields %}{{ hidden }}{% endfor %}
+                  <td>{{ form.desde_utm }}</td>
+                  <td>{{ form.hasta_utm }}</td>
+                  <td>{{ form.factor }}</td>
+                  <td>{{ form.descuento_utm }}</td>
+                  <td>{{ form.utm_vigente }}</td>
+                </tr>
+                {% if form.errors %}
+                <tr>
+                  <td colspan="5" class="text-danger small">{{ form.errors }}</td>
+                </tr>
+                {% endif %}
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+          <button type="submit" class="btn btn-primary btn-sm">
+            <i class="bi bi-save me-1"></i>Guardar tramos
+          </button>
+        </form>
+        {% else %}
+        <p class="text-muted small mb-0">
+          No hay tramos cargados. Ejecute
+          <code>python manage.py loaddata payroll/fixtures/initial_data.json</code>
+          para cargar los tramos iniciales.
+        </p>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+
+  {# ── Tab: Períodos UF ────────────────────────────────────────────────── #}
+  <div class="tab-pane fade {% if active_tab == 'uf' %}show active{% endif %}" id="tab-uf" role="tabpanel">
+    <div class="row g-3">
+      <div class="col-md-4">
+        <div class="card">
+          <div class="card-header fw-semibold">
+            <i class="bi bi-plus-circle me-1"></i>Registrar valor UF
+          </div>
+          <div class="card-body">
+            <form method="post" novalidate>
+              {% csrf_token %}
+              <input type="hidden" name="action" value="periodo_uf">
+              {% for field in periodo_form %}
+              <div class="mb-3">
+                <label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
+                {{ field }}
+                {% if field.errors %}
+                  <div class="invalid-feedback d-block">{{ field.errors|join:", " }}</div>
+                {% endif %}
+              </div>
+              {% endfor %}
+              <button type="submit" class="btn btn-primary btn-sm">
+                <i class="bi bi-plus me-1"></i>Registrar
+              </button>
+            </form>
+          </div>
+        </div>
+      </div>
+      <div class="col-md-8">
+        <div class="card">
+          <div class="card-header fw-semibold">Valores UF registrados</div>
+          {% if periodos %}
+          <table class="table table-sm mb-0">
+            <thead class="table-light">
+              <tr>
+                <th>Período</th>
+                <th class="text-end">Valor UF ($)</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for p in periodos %}
+              <tr>
+                <td>{{ p.mes|stringformat:"02d" }}/{{ p.anio }}</td>
+                <td class="text-end">${{ p.valor|floatformat:2 }}</td>
+                <td class="text-end">
+                  <form method="post" action="{% url 'payroll:settings-uf-delete' p.pk %}" class="d-inline">
+                    {% csrf_token %}
+                    <button type="submit" class="btn btn-link btn-sm text-danger p-0"
+                            onclick="return confirm('¿Eliminar UF {{ p.mes|stringformat:"02d" }}/{{ p.anio }}?')">
+                      <i class="bi bi-trash"></i>
+                    </button>
+                  </form>
+                </td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+          {% else %}
+          <div class="card-body text-muted small">Sin períodos UF registrados.</div>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div>{# end tab-content #}
+
+{% block extra_js %}
+<script>
+// Restore active tab from URL ?tab= param on page load (after redirect)
+(function () {
+  const params = new URLSearchParams(window.location.search);
+  const tab = params.get('tab');
+  if (tab) {
+    const btn = document.querySelector(`button[data-bs-target="#tab-${tab}"]`);
+    if (btn) {
+      const tabEl = new bootstrap.Tab(btn);
+      tabEl.show();
+    }
+  }
+})();
+</script>
+{% endblock %}
+{% endblock %}

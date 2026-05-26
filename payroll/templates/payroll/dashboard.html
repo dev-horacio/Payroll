@@ -1,0 +1,116 @@
+{% extends "payroll/base.html" %}
+{% block title %}Dashboard — Sistema de Liquidaciones{% endblock %}
+{% block page_title %}Dashboard{% endblock %}
+
+{% block content %}
+{# ── Métricas ────────────────────────────────────────────────────────────── #}
+<div class="row g-3 mb-4">
+  <div class="col-sm-6 col-xl-3">
+    <div class="card h-100">
+      <div class="card-body d-flex align-items-center gap-3">
+        <div class="rounded-circle bg-primary bg-opacity-10 p-3 fs-4 lh-1 text-primary">
+          <i class="bi bi-people-fill"></i>
+        </div>
+        <div>
+          <div class="fs-2 fw-bold text-primary">{{ total_empleados_activos }}</div>
+          <div class="text-muted small">Empleados activos</div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="col-sm-6 col-xl-3">
+    <div class="card h-100">
+      <div class="card-body d-flex align-items-center gap-3">
+        <div class="rounded-circle bg-warning bg-opacity-10 p-3 fs-4 lh-1 text-warning">
+          <i class="bi bi-file-earmark-text-fill"></i>
+        </div>
+        <div>
+          <div class="fs-2 fw-bold text-warning">{{ liquidaciones_borrador }}</div>
+          <div class="text-muted small">Borrador — {{ mes_actual|stringformat:"02d" }}/{{ anio_actual }}</div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="col-sm-6 col-xl-3">
+    <div class="card h-100">
+      <div class="card-body d-flex align-items-center gap-3">
+        <div class="rounded-circle bg-success bg-opacity-10 p-3 fs-4 lh-1 text-success">
+          <i class="bi bi-envelope-check-fill"></i>
+        </div>
+        <div>
+          <div class="fs-2 fw-bold text-success">{{ liquidaciones_enviadas }}</div>
+          <div class="text-muted small">Enviadas — {{ mes_actual|stringformat:"02d" }}/{{ anio_actual }}</div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="col-sm-6 col-xl-3">
+    <div class="card h-100">
+      <div class="card-body d-flex align-items-center gap-3">
+        <div class="rounded-circle bg-info bg-opacity-10 p-3 fs-4 lh-1 text-info">
+          <i class="bi bi-bar-chart-fill"></i>
+        </div>
+        <div>
+          <div class="fs-2 fw-bold text-info">{{ liquidaciones_borrador|add:liquidaciones_enviadas }}</div>
+          <div class="text-muted small">Total período</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+{# ── Accesos rápidos ─────────────────────────────────────────────────────── #}
+<div class="row g-3">
+  <div class="col-md-4">
+    <div class="card h-100">
+      <div class="card-header fw-semibold">
+        <i class="bi bi-person-plus me-1 text-primary"></i>Empleados
+      </div>
+      <div class="card-body">
+        <p class="text-muted small mb-3">Gestionar el registro de empleados activos e inactivos.</p>
+        <div class="d-flex gap-2 flex-wrap">
+          <a href="{% url 'payroll:employee-list' %}" class="btn btn-outline-primary btn-sm">
+            <i class="bi bi-list me-1"></i>Ver todos
+          </a>
+          <a href="{% url 'payroll:employee-create' %}" class="btn btn-primary btn-sm">
+            <i class="bi bi-plus me-1"></i>Nuevo empleado
+          </a>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="col-md-4">
+    <div class="card h-100">
+      <div class="card-header fw-semibold">
+        <i class="bi bi-receipt me-1 text-warning"></i>Liquidaciones
+      </div>
+      <div class="card-body">
+        <p class="text-muted small mb-3">Crear, calcular, descargar y enviar liquidaciones individuales.</p>
+        <div class="d-flex gap-2 flex-wrap">
+          <a href="{% url 'payroll:liquidation-list' %}?mes={{ mes_actual }}&anio={{ anio_actual }}" class="btn btn-outline-warning btn-sm">
+            <i class="bi bi-list me-1"></i>Ver mes actual
+          </a>
+          <a href="{% url 'payroll:liquidation-create' %}" class="btn btn-warning btn-sm">
+            <i class="bi bi-plus me-1"></i>Nueva
+          </a>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="col-md-4">
+    <div class="card h-100">
+      <div class="card-header fw-semibold">
+        <i class="bi bi-send-fill me-1 text-success"></i>Envío Masivo
+      </div>
+      <div class="card-body">
+        <p class="text-muted small mb-3">Enviar todas las liquidaciones del período en un solo paso.</p>
+        <div class="d-flex gap-2 flex-wrap">
+          <a href="{% url 'payroll:send-index' %}" class="btn btn-success btn-sm">
+            <i class="bi bi-envelope-fill me-1"></i>Enviar período
+          </a>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

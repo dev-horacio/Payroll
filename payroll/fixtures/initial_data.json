@@ -1,0 +1,99 @@
+[
+  {
+    "model": "payroll.parametroslegales",
+    "pk": 1,
+    "fields": {
+      "imm_mensual": "500000.00",
+      "tope_imponible_uf": "90.00",
+      "vigente_desde": "2026-01-01"
+    }
+  },
+  {
+    "model": "payroll.tramosimpuesto",
+    "pk": 1,
+    "fields": {
+      "desde_utm": "0.0000",
+      "hasta_utm": "13.5000",
+      "factor": "0.0000",
+      "descuento_utm": "0.0000",
+      "utm_vigente": "68107.00"
+    }
+  },
+  {
+    "model": "payroll.tramosimpuesto",
+    "pk": 2,
+    "fields": {
+      "desde_utm": "13.5000",
+      "hasta_utm": "30.0000",
+      "factor": "0.0400",
+      "descuento_utm": "0.5400",
+      "utm_vigente": "68107.00"
+    }
+  },
+  {
+    "model": "payroll.tramosimpuesto",
+    "pk": 3,
+    "fields": {
+      "desde_utm": "30.0000",
+      "hasta_utm": "50.0000",
+      "factor": "0.0800",
+      "descuento_utm": "1.7400",
+      "utm_vigente": "68107.00"
+    }
+  },
+  {
+    "model": "payroll.tramosimpuesto",
+    "pk": 4,
+    "fields": {
+      "desde_utm": "50.0000",
+      "hasta_utm": "70.0000",
+      "factor": "0.1350",
+      "descuento_utm": "4.4900",
+      "utm_vigente": "68107.00"
+    }
+  },
+  {
+    "model": "payroll.tramosimpuesto",
+    "pk": 5,
+    "fields": {
+      "desde_utm": "70.0000",
+      "hasta_utm": "90.0000",
+      "factor": "0.2300",
+      "descuento_utm": "11.1400",
+      "utm_vigente": "68107.00"
+    }
+  },
+  {
+    "model": "payroll.tramosimpuesto",
+    "pk": 6,
+    "fields": {
+      "desde_utm": "90.0000",
+      "hasta_utm": "120.0000",
+      "factor": "0.3000",
+      "descuento_utm": "17.4400",
+      "utm_vigente": "68107.00"
+    }
+  },
+  {
+    "model": "payroll.tramosimpuesto",
+    "pk": 7,
+    "fields": {
+      "desde_utm": "120.0000",
+      "hasta_utm": null,
+      "factor": "0.3500",
+      "descuento_utm": "23.4400",
+      "utm_vigente": "68107.00"
+    }
+  },
+  {
+    "model": "payroll.configuracionempresa",
+    "pk": 1,
+    "fields": {
+      "razon_social": "",
+      "rut_empresa": "",
+      "direccion": "",
+      "giro": "",
+      "telefono": ""
+    }
+  }
+]

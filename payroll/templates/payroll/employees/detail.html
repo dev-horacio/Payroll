@@ -1,0 +1,138 @@
+{% extends "payroll/base.html" %}
+{% block title %}{{ empleado.nombre_completo }}{% endblock %}
+{% block page_title %}{{ empleado.nombre_completo }}{% endblock %}
+
+{% block topbar_actions %}
+  {% if empleado.activo %}
+    <a href="{% url 'payroll:employee-update' empleado.pk %}" class="btn btn-sm btn-outline-secondary me-2">
+      <i class="bi bi-pencil me-1"></i>Editar
+    </a>
+    <button type="button" class="btn btn-sm btn-outline-danger" data-bs-toggle="modal" data-bs-target="#deleteModal">
+      <i class="bi bi-trash me-1"></i>Eliminar
+    </button>
+  {% else %}
+    <span class="badge bg-secondary me-2 py-2">Inactivo</span>
+    <form method="post" action="{% url 'payroll:employee-reactivate' empleado.pk %}" class="d-inline">
+      {% csrf_token %}
+      <button type="submit" class="btn btn-sm btn-success">
+        <i class="bi bi-arrow-clockwise me-1"></i>Reactivar
+      </button>
+    </form>
+  {% endif %}
+{% endblock %}
+
+{% block content %}
+<div class="row g-3">
+  <div class="col-md-6">
+    <div class="card h-100">
+      <div class="card-header"><strong><i class="bi bi-person me-2"></i>Datos Personales</strong></div>
+      <div class="card-body">
+        <dl class="row mb-0">
+          <dt class="col-5 text-muted small">Nombre</dt><dd class="col-7">{{ empleado.nombre_completo }}</dd>
+          <dt class="col-5 text-muted small">RUT</dt><dd class="col-7"><code>{{ empleado.rut }}</code></dd>
+          <dt class="col-5 text-muted small">Fecha nacimiento</dt><dd class="col-7">{{ empleado.fecha_nacimiento|date:"d/m/Y" }}</dd>
+          <dt class="col-5 text-muted small">Email</dt><dd class="col-7">{{ empleado.email|default:"—" }}</dd>
+          <dt class="col-5 text-muted small">Teléfono</dt><dd class="col-7">{{ empleado.telefono|default:"—" }}</dd>
+        </dl>
+      </div>
+    </div>
+  </div>
+  <div class="col-md-6">
+    <div class="card h-100">
+      <div class="card-header"><strong><i class="bi bi-briefcase me-2"></i>Datos Laborales</strong></div>
+      <div class="card-body">
+        <dl class="row mb-0">
+          <dt class="col-5 text-muted small">Cargo</dt><dd class="col-7">{{ empleado.cargo }}</dd>
+          <dt class="col-5 text-muted small">Ingreso</dt><dd class="col-7">{{ empleado.fecha_ingreso|date:"d/m/Y" }}</dd>
+          <dt class="col-5 text-muted small">Jornada</dt><dd class="col-7">{{ empleado.get_jornada_display }}</dd>
+          <dt class="col-5 text-muted small">Forma pago</dt><dd class="col-7">{{ empleado.get_forma_pago_display }}</dd>
+          <dt class="col-5 text-muted small">Días trabajados</dt><dd class="col-7">{{ empleado.dias_trabajados }}</dd>
+          <dt class="col-5 text-muted small">Centro costo</dt><dd class="col-7">{{ empleado.centro_costo|default:"—" }}</dd>
+        </dl>
+      </div>
+    </div>
+  </div>
+  <div class="col-md-6">
+    <div class="card h-100">
+      <div class="card-header"><strong><i class="bi bi-shield-check me-2"></i>Previsión y Salud</strong></div>
+      <div class="card-body">
+        <dl class="row mb-0">
+          <dt class="col-6 text-muted small">AFP</dt><dd class="col-6">{{ empleado.nombre_afp }}</dd>
+          <dt class="col-6 text-muted small">Comisión AFP</dt><dd class="col-6">{{ empleado.comision_afp|floatformat:2 }}%</dd>
+          <dt class="col-6 text-muted small">Plan ISAPRE (UF)</dt>
+          <dd class="col-6">{% if empleado.tiene_isapre %}{{ empleado.valor_plan_isapre_uf }} UF{% else %}<span class="text-muted">Fonasa</span>{% endif %}</dd>
+          <dt class="col-6 text-muted small">Afecto cesantía</dt>
+          <dd class="col-6">{% if empleado.afecto_seguro_cesantia %}<span class="text-success">Sí</span>{% else %}No{% endif %}</dd>
+          <dt class="col-6 text-muted small">Afecto imp. único</dt>
+          <dd class="col-6">{% if empleado.afecto_impuesto_unico %}<span class="text-success">Sí</span>{% else %}No{% endif %}</dd>
+        </dl>
+      </div>
+    </div>
+  </div>
+  <div class="col-md-6">
+    <div class="card h-100">
+      <div class="card-header"><strong><i class="bi bi-calendar-check me-2"></i>Asistencia (Defaults)</strong></div>
+      <div class="card-body">
+        <dl class="row mb-0">
+          <dt class="col-7 text-muted small">Días ausencia (default)</dt><dd class="col-5">{{ empleado.dias_ausencia_default }}</dd>
+          <dt class="col-7 text-muted small">Días licencia (default)</dt><dd class="col-5">{{ empleado.dias_licencia_default }}</dd>
+          <dt class="col-7 text-muted small">Horas atrasos (default)</dt><dd class="col-5">{{ empleado.horas_atrasos_default }}</dd>
+        </dl>
+      </div>
+    </div>
+  </div>
+  <div class="col-12">
+    <div class="card">
+      <div class="card-header d-flex justify-content-between align-items-center">
+        <strong><i class="bi bi-file-earmark-text me-2"></i>Historial de Liquidaciones</strong>
+        {% if empleado.activo %}
+          <a href="{% url 'payroll:liquidation-create' %}?empleado={{ empleado.pk }}" class="btn btn-sm btn-primary">
+            <i class="bi bi-plus me-1"></i>Nueva Liquidación
+          </a>
+        {% endif %}
+      </div>
+      {% if liquidaciones %}
+      <div class="table-responsive">
+        <table class="table table-sm table-hover align-middle mb-0">
+          <thead class="table-light">
+            <tr><th>Período</th><th class="text-end">Sueldo Base</th><th class="text-end">Sueldo Líquido</th><th>Estado</th><th></th></tr>
+          </thead>
+          <tbody>
+            {% for liq in liquidaciones %}
+            <tr>
+              <td><a href="{% url 'payroll:liquidation-detail' liq.pk %}" class="fw-semibold text-decoration-none">{{ liq.periodo_label }}</a></td>
+              <td class="text-end">${{ liq.sueldo_base|floatformat:0 }}</td>
+              <td class="text-end fw-semibold">${{ liq.sueldo_liquido|floatformat:0 }}</td>
+              <td>{% if liq.es_borrador %}<span class="badge badge-borrador">Borrador</span>{% else %}<span class="badge badge-enviada">Enviada</span>{% endif %}</td>
+              <td><a href="{% url 'payroll:liquidation-detail' liq.pk %}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-eye"></i></a></td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+      <div class="text-center py-4 text-muted">
+        <i class="bi bi-file-earmark" style="font-size:2rem;"></i>
+        <p class="mt-2 mb-0">Sin liquidaciones registradas.</p>
+      </div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+{% if empleado.activo %}
+<div class="modal fade" id="deleteModal" tabindex="-1">
+  <div class="modal-dialog"><div class="modal-content">
+    <div class="modal-header"><h6 class="modal-title">Eliminar empleado</h6><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+    <div class="modal-body">
+      <p>¿Eliminar a <strong>{{ empleado.nombre_completo }}</strong> del listado activo?</p>
+      <p class="text-muted small mb-0">Sus liquidaciones históricas se conservan y son consultables activando "Mostrar eliminados".</p>
+    </div>
+    <div class="modal-footer">
+      <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+      <form method="post" action="{% url 'payroll:employee-delete' empleado.pk %}">{% csrf_token %}<button type="submit" class="btn btn-danger">Eliminar</button></form>
+    </div>
+  </div></div>
+</div>
+{% endif %}
+{% endblock %}

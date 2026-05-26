@@ -1,0 +1,99 @@
+{% extends "payroll/base.html" %}
+{% block title %}Enviando liquidaciones — {{ periodo_label }}{% endblock %}
+{% block page_title %}Envío en progreso{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-md-7">
+    <div class="card">
+      <div class="card-header fw-semibold">
+        <i class="bi bi-send me-1"></i>Enviando — {{ periodo_label }}
+      </div>
+      <div class="card-body">
+        <div class="d-flex justify-content-between mb-1">
+          <span id="status-label" class="text-muted small">Iniciando…</span>
+          <span id="count-label" class="text-muted small">0 / {{ total }}</span>
+        </div>
+        <div class="progress mb-4" style="height: 1.25rem;">
+          <div id="progress-bar"
+               class="progress-bar progress-bar-striped progress-bar-animated bg-success"
+               role="progressbar"
+               style="width: 0%"
+               aria-valuenow="0"
+               aria-valuemin="0"
+               aria-valuemax="{{ total }}">
+            0%
+          </div>
+        </div>
+
+        <div id="log" class="border rounded p-2 bg-light" style="max-height: 280px; overflow-y: auto; font-size: 0.82rem; font-family: monospace;">
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+{% block extra_js %}
+<script>
+(function () {
+  const total = {{ total }};
+  const bar   = document.getElementById('progress-bar');
+  const countLabel  = document.getElementById('count-label');
+  const statusLabel = document.getElementById('status-label');
+  const log   = document.getElementById('log');
+
+  function appendLog(icon, cls, nombre, email, motivo) {
+    const line = document.createElement('div');
+    line.className = 'py-1 border-bottom ' + cls;
+    line.innerHTML = `<span class="me-1">${icon}</span><strong>${nombre}</strong>`
+                   + (email ? ` <span class="text-muted">&lt;${email}&gt;</span>` : '')
+                   + (motivo ? ` — <span class="text-danger">${motivo}</span>` : '');
+    log.appendChild(line);
+    log.scrollTop = log.scrollHeight;
+  }
+
+  const es = new EventSource("{% url 'payroll:send-stream' %}");
+
+  es.onmessage = function (evt) {
+    const data = JSON.parse(evt.data);
+
+    if (data.done) {
+      es.close();
+      bar.classList.remove('progress-bar-animated');
+      bar.style.width = '100%';
+      bar.textContent = '100%';
+      bar.setAttribute('aria-valuenow', total);
+      statusLabel.textContent = 'Completado. Redirigiendo…';
+      countLabel.textContent = total + ' / ' + total;
+      setTimeout(() => { window.location.href = "{% url 'payroll:send-results' %}"; }, 1200);
+      return;
+    }
+
+    const pct = total > 0 ? Math.round(data.sent / total * 100) : 100;
+    bar.style.width = pct + '%';
+    bar.textContent = pct + '%';
+    bar.setAttribute('aria-valuenow', data.sent);
+    countLabel.textContent = data.sent + ' / ' + total;
+
+    if (data.omitido) {
+      statusLabel.textContent = 'Omitiendo: ' + data.nombre;
+      appendLog('⏭', 'text-muted', data.nombre, '', 'sin email');
+    } else if (data.exitoso) {
+      statusLabel.textContent = 'Enviado: ' + data.nombre;
+      appendLog('✅', '', data.nombre, data.email, '');
+    } else {
+      statusLabel.textContent = 'Error: ' + data.nombre;
+      appendLog('❌', 'text-danger', data.nombre, data.email, data.motivo || 'Error desconocido');
+    }
+  };
+
+  es.onerror = function () {
+    es.close();
+    statusLabel.textContent = 'Error de conexión. Por favor recargue la página.';
+    bar.classList.add('bg-danger');
+    bar.classList.remove('bg-success', 'progress-bar-animated');
+  };
+})();
+</script>
+{% endblock %}
+{% endblock %}

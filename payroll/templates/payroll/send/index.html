@@ -1,0 +1,68 @@
+{% extends "payroll/base.html" %}
+{% block title %}Envío Masivo de Liquidaciones{% endblock %}
+{% block page_title %}Envío Masivo{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-md-6">
+    <div class="card">
+      <div class="card-header fw-semibold">
+        <i class="bi bi-envelope-fill me-1"></i>Seleccionar período
+      </div>
+      <div class="card-body">
+        <form method="get" action="{% url 'payroll:send-confirm' %}">
+          <div class="row g-3">
+            <div class="col-sm-6">
+              <label class="form-label">Mes</label>
+              <select name="mes" class="form-select" required>
+                {% for m, label in mes_choices %}
+                  <option value="{{ m }}" {% if m == mes_actual %}selected{% endif %}>{{ label }}</option>
+                {% empty %}
+                  {% for m in "1,2,3,4,5,6,7,8,9,10,11,12"|split:"," %}
+                    <option value="{{ m }}" {% if m|add:0 == mes_actual %}selected{% endif %}>{{ m }}</option>
+                  {% endfor %}
+                {% endfor %}
+              </select>
+            </div>
+            <div class="col-sm-6">
+              <label class="form-label">Año</label>
+              <input type="number" name="anio" class="form-control" value="{{ anio_actual }}" min="2020" max="2099" required>
+            </div>
+          </div>
+          <div class="mt-4 d-flex gap-2">
+            <button type="submit" class="btn btn-primary">
+              <i class="bi bi-search me-1"></i>Ver destinatarios
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <div class="card mt-3">
+      <div class="card-body text-muted small">
+        <i class="bi bi-info-circle me-1"></i>
+        El sistema enviará las liquidaciones en estado <strong>Borrador</strong> que
+        tengan email registrado. Las liquidaciones ya enviadas no se vuelven a enviar.
+      </div>
+    </div>
+  </div>
+</div>
+
+{% block extra_js %}
+<script>
+// Populate month select with Spanish names
+(function () {
+  const sel = document.querySelector('select[name="mes"]');
+  if (!sel || sel.options.length > 1) return;
+  const months = ['Enero','Febrero','Marzo','Abril','Mayo','Junio',
+                  'Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
+  sel.innerHTML = '';
+  const current = {{ mes_actual }};
+  months.forEach((name, i) => {
+    const opt = new Option(`${String(i+1).padStart(2,'0')} – ${name}`, i+1, i+1===current, i+1===current);
+    sel.appendChild(opt);
+  });
+})();
+</script>
+{% endblock %}
+{% endblock %}

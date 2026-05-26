@@ -1,50 +1,63 @@
-# [PROJECT_NAME] Constitution
-<!-- Example: Spec Constitution, TaskFlow Constitution, etc. -->
+# Payroll Constitution
 
 ## Core Principles
 
-### [PRINCIPLE_1_NAME]
-<!-- Example: I. Library-First -->
-[PRINCIPLE_1_DESCRIPTION]
-<!-- Example: Every feature starts as a standalone library; Libraries must be self-contained, independently testable, documented; Clear purpose required - no organizational-only libraries -->
+### I. Cálculo Correcto y Auditable
+El motor de cálculo de sueldos es el núcleo del sistema. Cada cálculo debe ser determinista, reproducible y trazable: dado un conjunto de entradas, siempre produce el mismo resultado. Toda fórmula (bruto, descuentos, neto) debe estar centralizada en un único módulo de dominio sin efectos secundarios.
 
-### [PRINCIPLE_2_NAME]
-<!-- Example: II. CLI Interface -->
-[PRINCIPLE_2_DESCRIPTION]
-<!-- Example: Every library exposes functionality via CLI; Text in/out protocol: stdin/args → stdout, errors → stderr; Support JSON + human-readable formats -->
+### II. Generación de Liquidación como Documento
+Cada liquidación produce un archivo adjuntable (PDF). El documento debe incluir: nombre del empleado, período, sueldo bruto, detalle de descuentos (impuestos, seguridad social, otros) y sueldo neto. La generación del documento es independiente del envío.
 
-### [PRINCIPLE_3_NAME]
-<!-- Example: III. Test-First (NON-NEGOTIABLE) -->
-[PRINCIPLE_3_DESCRIPTION]
-<!-- Example: TDD mandatory: Tests written → User approved → Tests fail → Then implement; Red-Green-Refactor cycle strictly enforced -->
+### III. Envío por Email Confiable
+El sistema envía el archivo de liquidación al empleado por email. El envío usa SMTP configurable vía variables de entorno. El módulo de email recibe el archivo generado como entrada y no conoce la lógica de cálculo. Errores de envío se reportan explícitamente sin silenciarlos.
 
-### [PRINCIPLE_4_NAME]
-<!-- Example: IV. Integration Testing -->
-[PRINCIPLE_4_DESCRIPTION]
-<!-- Example: Focus areas requiring integration tests: New library contract tests, Contract changes, Inter-service communication, Shared schemas -->
+### IV. Simplicidad Primero (YAGNI)
+Implementar solo lo necesario para calcular sueldos y enviar liquidaciones. El sistema incluye dos frontends:
 
-### [PRINCIPLE_5_NAME]
-<!-- Example: V. Observability, VI. Versioning & Breaking Changes, VII. Simplicity -->
-[PRINCIPLE_5_DESCRIPTION]
-<!-- Example: Text I/O ensures debuggability; Structured logging required; Or: MAJOR.MINOR.BUILD format; Or: Start simple, YAGNI principles -->
+1. **CRUD de empleados y liquidaciones**: formularios para crear, editar y eliminar empleados, y visualizar el detalle de cada liquidación (período, sueldo bruto, descuentos por impuestos, seguridad social y otros, y sueldo neto).
+2. **Envío manual de liquidación**: vista con selector de empleado y período que permite disparar el envío del PDF por email con un botón de confirmación.
 
-## [SECTION_2_NAME]
-<!-- Example: Additional Constraints, Security Requirements, Performance Standards, etc. -->
+Sin API REST. El Django Admin puede usarse como respaldo administrativo, pero no reemplaza los frontends propios.
 
-[SECTION_2_CONTENT]
-<!-- Example: Technology stack requirements, compliance standards, deployment policies, etc. -->
+### V. Testeabilidad
+Las tres capas (cálculo, generación de documento, envío de email) son módulos independientes y testeables por separado. El módulo de email usa una interfaz mockeable para pruebas sin envío real.
 
-## [SECTION_3_NAME]
-<!-- Example: Development Workflow, Review Process, Quality Gates, etc. -->
+## Stack Tecnológico
 
-[SECTION_3_CONTENT]
-<!-- Example: Code review requirements, testing gates, deployment approval process, etc. -->
+- **Lenguaje**: Python 3.11+
+- **Framework**: Django 4.2
+- **Base de datos**: SQLite (desarrollo) / PostgreSQL (producción)
+- **Generación de PDF**: `reportlab` o `weasyprint`
+- **Email**: Django email backend (`django.core.mail`) con SMTP configurable
+- **Tests**: `pytest-django`
+- **Configuración**: variables de entorno vía `django-environ`
+
+No agregar dependencias externas sin justificación explícita.
+
+## Estructura del Proyecto
+
+```
+payroll/                  # Django app principal
+  models.py               # Employee, Payslip (Django ORM)
+  services/
+    calculator.py         # lógica pura de cálculo
+    document.py           # generación del PDF de liquidación
+    mailer.py             # envío por email vía django.core.mail
+  views.py                # vistas para generar y enviar liquidaciones
+  admin.py                # administración de empleados y liquidaciones
+  urls.py
+manage.py
+config/
+  settings.py
+  urls.py
+tests/
+  test_calculator.py
+  test_document.py
+  test_mailer.py
+```
 
 ## Governance
-<!-- Example: Constitution supersedes all other practices; Amendments require documentation, approval, migration plan -->
 
-[GOVERNANCE_RULES]
-<!-- Example: All PRs/reviews must verify compliance; Complexity must be justified; Use [GUIDANCE_FILE] for runtime development guidance -->
+Esta constitución define el alcance mínimo viable. Cualquier expansión (multi-empresa, base de datos, UI web) requiere una nueva feature con spec propia. La constitución prevalece sobre cualquier preferencia de implementación puntual.
 
-**Version**: [CONSTITUTION_VERSION] | **Ratified**: [RATIFICATION_DATE] | **Last Amended**: [LAST_AMENDED_DATE]
-<!-- Example: Version: 2.1.1 | Ratified: 2025-06-13 | Last Amended: 2025-07-16 -->
+**Version**: 1.0.0 | **Ratified**: 2026-05-20 | **Last Amended**: 2026-05-20

@@ -1,0 +1,113 @@
+{% extends "payroll/base.html" %}
+{% block title %}Resultado del Envío — {{ periodo_label }}{% endblock %}
+{% block page_title %}Resultado del Envío{% endblock %}
+
+{% block topbar_actions %}
+  <a href="{% url 'payroll:send-index' %}" class="btn btn-outline-secondary btn-sm">
+    <i class="bi bi-arrow-left me-1"></i>Nuevo envío
+  </a>
+{% endblock %}
+
+{% block content %}
+<div class="mb-3">
+  <span class="text-muted">Período:</span>
+  <strong class="ms-1">{{ periodo_label }}</strong>
+</div>
+
+{# Summary stats #}
+<div class="row g-3 mb-4">
+  <div class="col-sm-4">
+    <div class="card text-center border-success">
+      <div class="card-body py-3">
+        <div class="fs-2 fw-bold text-success">{{ total_enviados }}</div>
+        <div class="text-muted small">Enviados</div>
+      </div>
+    </div>
+  </div>
+  <div class="col-sm-4">
+    <div class="card text-center {% if total_fallidos %}border-danger{% endif %}">
+      <div class="card-body py-3">
+        <div class="fs-2 fw-bold {% if total_fallidos %}text-danger{% else %}text-muted{% endif %}">{{ total_fallidos }}</div>
+        <div class="text-muted small">Fallidos</div>
+      </div>
+    </div>
+  </div>
+  <div class="col-sm-4">
+    <div class="card text-center">
+      <div class="card-body py-3">
+        <div class="fs-2 fw-bold text-muted">{{ total_omitidos }}</div>
+        <div class="text-muted small">Omitidos</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+{% if exitosos %}
+<div class="card mb-3 border-success">
+  <div class="card-header fw-semibold text-success">
+    <i class="bi bi-check-circle me-1"></i>Enviados correctamente ({{ exitosos|length }})
+  </div>
+  <table class="table table-sm mb-0">
+    <thead class="table-light">
+      <tr><th>Empleado</th><th>Email</th></tr>
+    </thead>
+    <tbody>
+      {% for r in exitosos %}
+      <tr>
+        <td>{{ r.nombre }}</td>
+        <td><small class="text-muted">{{ r.email }}</small></td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endif %}
+
+{% if fallidos %}
+<div class="card mb-3 border-danger">
+  <div class="card-header fw-semibold text-danger">
+    <i class="bi bi-x-circle me-1"></i>Fallidos ({{ fallidos|length }})
+  </div>
+  <table class="table table-sm mb-0">
+    <thead class="table-light">
+      <tr><th>Empleado</th><th>Email</th><th>Motivo</th></tr>
+    </thead>
+    <tbody>
+      {% for r in fallidos %}
+      <tr>
+        <td>{{ r.nombre }}</td>
+        <td><small class="text-muted">{{ r.email }}</small></td>
+        <td><small class="text-danger">{{ r.motivo|default:"Error desconocido" }}</small></td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endif %}
+
+{% if omitidos %}
+<div class="card mb-3">
+  <div class="card-header fw-semibold text-muted">
+    <i class="bi bi-skip-forward me-1"></i>Omitidos ({{ omitidos|length }})
+  </div>
+  <table class="table table-sm mb-0">
+    <thead class="table-light">
+      <tr><th>Empleado</th><th>Motivo</th></tr>
+    </thead>
+    <tbody>
+      {% for r in omitidos %}
+      <tr>
+        <td>{{ r.nombre }}</td>
+        <td><small class="text-muted">{{ r.motivo|default:"Sin email" }}</small></td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endif %}
+
+{% if not results %}
+<div class="alert alert-info">No hay resultados disponibles.</div>
+{% endif %}
+
+{% endblock %}
