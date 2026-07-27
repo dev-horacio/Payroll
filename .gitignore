@@ -39,3 +39,9 @@ htmlcov/
 .DS_Store
 Thumbs.db
 *.tmp
+
+# Skill install artifacts (npx skills add)
+.agents/
+.claude/
+skills-lock.json
+CLAUDE.md
