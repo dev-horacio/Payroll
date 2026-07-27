@@ -35,4 +35,5 @@ urlpatterns = [
     path('configuracion/', settings_views.SettingsIndexView.as_view(), name='settings-index'),
     path('configuracion/uf/', settings_views.PeriodoUFView.as_view(), name='settings-periodo-uf'),
     path('configuracion/uf/<int:pk>/eliminar/', settings_views.periodo_uf_delete, name='settings-uf-delete'),
+    path('configuracion/utm/<int:pk>/eliminar/', settings_views.valor_utm_delete, name='settings-utm-delete'),
 ]

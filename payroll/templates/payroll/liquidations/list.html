@@ -1,4 +1,5 @@
 {% extends "payroll/base.html" %}
+{% load humanize %}
 {% block title %}Liquidaciones{% endblock %}
 {% block page_title %}Liquidaciones{% endblock %}
 
@@ -80,9 +81,9 @@
             <br><small class="text-muted">{{ liq.empleado.rut }}</small>
           </td>
           <td>{{ liq.mes|stringformat:"02d" }}/{{ liq.anio }}</td>
-          <td class="text-end">${{ liq.sueldo_base|floatformat:0 }}</td>
-          <td class="text-end">${{ liq.total_bruto|floatformat:0 }}</td>
-          <td class="text-end fw-semibold">${{ liq.sueldo_liquido|floatformat:0 }}</td>
+          <td class="text-end">${{ liq.sueldo_base|floatformat:0|intcomma }}</td>
+          <td class="text-end">${{ liq.total_bruto|floatformat:0|intcomma }}</td>
+          <td class="text-end fw-semibold">${{ liq.sueldo_liquido|floatformat:0|intcomma }}</td>
           <td>
             {% if liq.es_borrador %}
               <span class="badge bg-warning text-dark">Borrador</span>

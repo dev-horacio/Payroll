@@ -1,4 +1,5 @@
 {% extends "payroll/base.html" %}
+{% load humanize %}
 {% block title %}Liquidación — {{ liquidacion.empleado.nombre_completo }} {{ liquidacion.mes|stringformat:"02d" }}/{{ liquidacion.anio }}{% endblock %}
 {% block page_title %}Liquidación{% endblock %}
 
@@ -61,40 +62,52 @@
         <tbody>
           <tr>
             <td>Sueldo base</td>
-            <td class="text-end">${{ liquidacion.sueldo_base|floatformat:0 }}</td>
+            <td class="text-end">${{ liquidacion.sueldo_base|floatformat:0|intcomma }}</td>
           </tr>
-          {% if liquidacion.sueldo_base_ajustado != liquidacion.sueldo_base %}
-          <tr class="table-warning">
-            <td><small>Sueldo base ajustado <span class="text-muted">(ausencias/atrasos)</span></small></td>
-            <td class="text-end"><small>${{ liquidacion.sueldo_base_ajustado|floatformat:0 }}</small></td>
+          {% for item in items_haberes %}
+          <tr>
+            <td>{{ item.concepto }}</td>
+            <td class="text-end">${{ item.monto|floatformat:0|intcomma }}</td>
+          </tr>
+          {% endfor %}
+          {% if liquidacion.descuento_ausencias %}
+          <tr>
+            <td><small class="text-danger">Ausencias ({{ liquidacion.dias_ausencia }} días)</small></td>
+            <td class="text-end"><small class="text-danger">-${{ liquidacion.descuento_ausencias|floatformat:0|intcomma }}</small></td>
+          </tr>
+          {% endif %}
+          {% if liquidacion.descuento_licencias %}
+          <tr>
+            <td><small class="text-danger">Licencias médicas ({{ liquidacion.dias_licencia }} días)</small></td>
+            <td class="text-end"><small class="text-danger">-${{ liquidacion.descuento_licencias|floatformat:0|intcomma }}</small></td>
+          </tr>
+          {% endif %}
+          {% if liquidacion.descuento_atrasos %}
+          <tr>
+            <td><small class="text-danger">Horas atrasos ({{ liquidacion.horas_atrasos }} hrs)</small></td>
+            <td class="text-end"><small class="text-danger">-${{ liquidacion.descuento_atrasos|floatformat:0|intcomma }}</small></td>
           </tr>
           {% endif %}
           <tr>
             <td>Gratificación legal</td>
-            <td class="text-end">${{ liquidacion.gratificacion_legal|floatformat:0 }}</td>
+            <td class="text-end">${{ liquidacion.gratificacion_legal|floatformat:0|intcomma }}</td>
           </tr>
-          {% if liquidacion.aguinaldo %}
-          <tr>
-            <td>Aguinaldo</td>
-            <td class="text-end">${{ liquidacion.aguinaldo|floatformat:0 }}</td>
-          </tr>
-          {% endif %}
-          {% if liquidacion.bono %}
-          <tr>
-            <td>Bono</td>
-            <td class="text-end">${{ liquidacion.bono|floatformat:0 }}</td>
-          </tr>
-          {% endif %}
         </tbody>
         <tfoot class="table-light">
           <tr class="fw-semibold">
             <td>Base imponible</td>
-            <td class="text-end">${{ liquidacion.base_imponible|floatformat:0 }}</td>
+            <td class="text-end">${{ liquidacion.base_imponible|floatformat:0|intcomma }}</td>
           </tr>
           {% if liquidacion.base_afecta != liquidacion.base_imponible %}
           <tr>
-            <td><small class="text-muted">Base afecta (tope 90 UF: ${{ liquidacion.tope_imponible_pesos|floatformat:0 }})</small></td>
-            <td class="text-end"><small>${{ liquidacion.base_afecta|floatformat:0 }}</small></td>
+            <td><small class="text-muted">Base afecta (tope 90 UF: ${{ liquidacion.tope_imponible_pesos|floatformat:0|intcomma }})</small></td>
+            <td class="text-end"><small>${{ liquidacion.base_afecta|floatformat:0|intcomma }}</small></td>
+          </tr>
+          {% endif %}
+          {% if liquidacion.renta_tributable %}
+          <tr>
+            <td><small class="text-muted">Renta tributable</small></td>
+            <td class="text-end"><small class="text-muted">${{ liquidacion.renta_tributable|floatformat:0|intcomma }}</small></td>
           </tr>
           {% endif %}
         </tfoot>
@@ -112,7 +125,7 @@
         <tbody>
           <tr>
             <td>AFP (10% + comisión {{ liquidacion.empleado.nombre_afp }})</td>
-            <td class="text-end">-${{ liquidacion.descuento_afp|floatformat:0 }}</td>
+            <td class="text-end">-${{ liquidacion.descuento_afp|floatformat:0|intcomma }}</td>
           </tr>
           <tr>
             <td>
@@ -122,31 +135,31 @@
                 FONASA (7%)
               {% endif %}
             </td>
-            <td class="text-end">-${{ liquidacion.descuento_fondo_salud|floatformat:0 }}</td>
+            <td class="text-end">-${{ liquidacion.descuento_fondo_salud|floatformat:0|intcomma }}</td>
           </tr>
           {% if liquidacion.descuento_adicional_isapre %}
           <tr>
             <td>Adicional ISAPRE</td>
-            <td class="text-end">-${{ liquidacion.descuento_adicional_isapre|floatformat:0 }}</td>
+            <td class="text-end">-${{ liquidacion.descuento_adicional_isapre|floatformat:0|intcomma }}</td>
           </tr>
           {% endif %}
           {% if liquidacion.descuento_cesantia %}
           <tr>
             <td>Seguro de cesantía (0.6%)</td>
-            <td class="text-end">-${{ liquidacion.descuento_cesantia|floatformat:0 }}</td>
+            <td class="text-end">-${{ liquidacion.descuento_cesantia|floatformat:0|intcomma }}</td>
           </tr>
           {% endif %}
           {% if liquidacion.descuento_impuesto_renta %}
           <tr>
             <td>Impuesto único (2ª categoría)</td>
-            <td class="text-end">-${{ liquidacion.descuento_impuesto_renta|floatformat:0 }}</td>
+            <td class="text-end">-${{ liquidacion.descuento_impuesto_renta|floatformat:0|intcomma }}</td>
           </tr>
           {% endif %}
         </tbody>
         <tfoot class="table-light">
           <tr class="fw-semibold">
             <td>Total descuentos legales</td>
-            <td class="text-end">-${{ liquidacion.total_descuentos_legales|floatformat:0 }}</td>
+            <td class="text-end">-${{ liquidacion.total_descuentos_legales|floatformat:0|intcomma }}</td>
           </tr>
         </tfoot>
       </table>
@@ -154,7 +167,7 @@
   </div>
 
   {# Haberes no imponibles #}
-  {% if liquidacion.colacion or liquidacion.movilizacion or items_no_imponibles %}
+  {% if items_no_imponibles %}
   <div class="col-md-6">
     <div class="card h-100">
       <div class="card-header fw-semibold">
@@ -162,20 +175,14 @@
       </div>
       <table class="table table-sm mb-0">
         <tbody>
-          {% if liquidacion.colacion %}
-          <tr><td>Colación</td><td class="text-end">${{ liquidacion.colacion|floatformat:0 }}</td></tr>
-          {% endif %}
-          {% if liquidacion.movilizacion %}
-          <tr><td>Movilización</td><td class="text-end">${{ liquidacion.movilizacion|floatformat:0 }}</td></tr>
-          {% endif %}
           {% for item in items_no_imponibles %}
-          <tr><td>{{ item.concepto }}</td><td class="text-end">${{ item.monto|floatformat:0 }}</td></tr>
+          <tr><td>{{ item.concepto }}</td><td class="text-end">${{ item.monto|floatformat:0|intcomma }}</td></tr>
           {% endfor %}
         </tbody>
         <tfoot class="table-light">
           <tr class="fw-semibold">
             <td>Total no imponibles</td>
-            <td class="text-end">${{ liquidacion.total_haberes_no_imponibles|floatformat:0 }}</td>
+            <td class="text-end">${{ liquidacion.total_haberes_no_imponibles|floatformat:0|intcomma }}</td>
           </tr>
         </tfoot>
       </table>
@@ -184,7 +191,7 @@
   {% endif %}
 
   {# Otros descuentos #}
-  {% if liquidacion.anticipo or items_descuentos %}
+  {% if items_descuentos %}
   <div class="col-md-6">
     <div class="card h-100">
       <div class="card-header fw-semibold">
@@ -192,17 +199,14 @@
       </div>
       <table class="table table-sm mb-0">
         <tbody>
-          {% if liquidacion.anticipo %}
-          <tr><td>Anticipo</td><td class="text-end">-${{ liquidacion.anticipo|floatformat:0 }}</td></tr>
-          {% endif %}
           {% for item in items_descuentos %}
-          <tr><td>{{ item.concepto }}</td><td class="text-end">-${{ item.monto|floatformat:0 }}</td></tr>
+          <tr><td>{{ item.concepto }}</td><td class="text-end">-${{ item.monto|floatformat:0|intcomma }}</td></tr>
           {% endfor %}
         </tbody>
         <tfoot class="table-light">
           <tr class="fw-semibold">
             <td>Total otros descuentos</td>
-            <td class="text-end">-${{ liquidacion.total_descuentos_adicionales|floatformat:0 }}</td>
+            <td class="text-end">-${{ liquidacion.total_descuentos_adicionales|floatformat:0|intcomma }}</td>
           </tr>
         </tfoot>
       </table>
@@ -219,23 +223,23 @@
             <table class="table table-sm mb-0" style="max-width:400px;">
               <tr>
                 <td class="text-muted">Total haberes brutos</td>
-                <td class="text-end fw-semibold">${{ liquidacion.total_bruto|floatformat:0 }}</td>
+                <td class="text-end fw-semibold">${{ liquidacion.total_bruto|floatformat:0|intcomma }}</td>
               </tr>
               <tr>
                 <td class="text-muted">Total descuentos legales</td>
-                <td class="text-end text-danger">-${{ liquidacion.total_descuentos_legales|floatformat:0 }}</td>
+                <td class="text-end text-danger">-${{ liquidacion.total_descuentos_legales|floatformat:0|intcomma }}</td>
               </tr>
               {% if liquidacion.total_descuentos_adicionales %}
               <tr>
                 <td class="text-muted">Otros descuentos</td>
-                <td class="text-end text-danger">-${{ liquidacion.total_descuentos_adicionales|floatformat:0 }}</td>
+                <td class="text-end text-danger">-${{ liquidacion.total_descuentos_adicionales|floatformat:0|intcomma }}</td>
               </tr>
               {% endif %}
             </table>
           </div>
           <div class="col-auto text-end">
             <div class="text-muted small">Sueldo Líquido</div>
-            <div class="fs-3 fw-bold text-primary">${{ liquidacion.sueldo_liquido|floatformat:0 }}</div>
+            <div class="fs-3 fw-bold text-primary">${{ liquidacion.sueldo_liquido|floatformat:0|intcomma }}</div>
           </div>
         </div>
       </div>

@@ -35,7 +35,7 @@
 
 {% block extra_js %}
 <script>
-(function () {
+
   const total = {{ total }};
   const bar   = document.getElementById('progress-bar');
   const countLabel  = document.getElementById('count-label');
@@ -51,12 +51,13 @@
     log.appendChild(line);
     log.scrollTop = log.scrollHeight;
   }
-
+  console.log('Iniciando escucha de eventos para envío masivo de liquidaciones', total);
   const es = new EventSource("{% url 'payroll:send-stream' %}");
 
   es.onmessage = function (evt) {
     const data = JSON.parse(evt.data);
-
+    console.log('Message from server:', data);
+    
     if (data.done) {
       es.close();
       bar.classList.remove('progress-bar-animated');
@@ -67,7 +68,7 @@
       countLabel.textContent = total + ' / ' + total;
       setTimeout(() => { window.location.href = "{% url 'payroll:send-results' %}"; }, 1200);
       return;
-    }
+    };
 
     const pct = total > 0 ? Math.round(data.sent / total * 100) : 100;
     bar.style.width = pct + '%';
@@ -93,7 +94,6 @@
     bar.classList.add('bg-danger');
     bar.classList.remove('bg-success', 'progress-bar-animated');
   };
-})();
 </script>
 {% endblock %}
 {% endblock %}

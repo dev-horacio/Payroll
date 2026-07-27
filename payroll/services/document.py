@@ -13,7 +13,7 @@ from reportlab.lib.pagesizes import A4
 from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
 from reportlab.lib.units import cm
 from reportlab.platypus import (
-    SimpleDocTemplate, Paragraph, Table, TableStyle, Spacer, HRFlowable,
+    SimpleDocTemplate, Paragraph, Table, TableStyle, Spacer, HRFlowable, Image,
 )
 
 
@@ -65,13 +65,13 @@ class DocumentInput:
     # Haberes imponibles
     sueldo_base: Decimal
     sueldo_base_ajustado: Decimal
-    gratificacion_legal: Decimal
-    aguinaldo: Decimal
-    bono: Decimal
+    descuento_ausencias: Decimal = Decimal('0')
+    descuento_licencias: Decimal = Decimal('0')
+    descuento_atrasos: Decimal = Decimal('0')
+    gratificacion_legal: Decimal = Decimal('0')
+    otros_haberes: list = field(default_factory=list)  # list[tuple[str, Decimal]]
 
     # Haberes no imponibles
-    colacion: Decimal
-    movilizacion: Decimal
     otros_no_imponibles: list = field(default_factory=list)  # list[tuple[str, Decimal]]
 
     # Bases y topes
@@ -80,6 +80,7 @@ class DocumentInput:
     base_afecta: Decimal = Decimal('0')
 
     # Descuentos legales
+    renta_tributable: Decimal = Decimal('0')
     descuento_afp: Decimal = Decimal('0')
     comision_afp: Decimal = Decimal('0')
     descuento_fondo_salud: Decimal = Decimal('0')
@@ -88,12 +89,14 @@ class DocumentInput:
     descuento_impuesto_renta: Decimal = Decimal('0')
 
     # Descuentos adicionales
-    anticipo: Decimal = Decimal('0')
     otros_descuentos: list = field(default_factory=list)  # list[tuple[str, Decimal]]
 
     # Totales
     total_bruto: Decimal = Decimal('0')
     sueldo_liquido: Decimal = Decimal('0')
+
+    # Opcional: ruta absoluta al archivo de logo para el PDF
+    logo_path: Optional[str] = None
 
 
 def _fmt(value: Decimal) -> str:
@@ -150,22 +153,51 @@ def _build_pdf(data: DocumentInput) -> bytes:
     story = []
 
     # ── Encabezado empresa ───────────────────────────────────────────────────
-    empresa_data = [
-        [Paragraph(data.razon_social, h1), Paragraph('LIQUIDACIÓN DE SUELDO', h1)],
-        [
-            Paragraph(f"RUT: {data.rut_empresa} · Giro: {data.giro}", small),
-            Paragraph(f"{_MESES[data.mes]} {data.anio}", ParagraphStyle('period', fontSize=11, fontName='Helvetica-Bold', alignment=2, textColor=_PRIMARY)),
-        ],
-        [
-            Paragraph(f"{data.direccion}{' · Tel: ' + data.telefono if data.telefono else ''}", small),
-            '',
-        ],
+    LOGO_COL = 2.0 * cm
+    INFO_COL = 7.0 * cm
+    TITLE_COL = 9.0 * cm
+
+    info_cell = [
+        Paragraph(data.razon_social, small),
+        Paragraph(f"RUT: {data.rut_empresa} · Giro: {data.giro}", small),
+        Paragraph(f"{data.direccion}{' · Tel: ' + data.telefono if data.telefono else ''}", small),
     ]
-    empresa_tbl = Table(empresa_data, colWidths=[10 * cm, 7.2 * cm])
-    empresa_tbl.setStyle(TableStyle([
-        ('VALIGN', (0, 0), (-1, -1), 'TOP'),
-        ('BOTTOMPADDING', (0, 0), (-1, -1), 2),
-    ]))
+    title_cell = [
+        Paragraph('LIQUIDACIÓN DE SUELDO', ParagraphStyle('h1', fontSize=13, fontName='Helvetica-Bold', alignment=2, textColor=_DARK, spaceAfter=2)),
+        Paragraph(f"{_MESES[data.mes]} {data.anio}", ParagraphStyle(
+            'period', fontSize=11, fontName='Helvetica-Bold', alignment=2, textColor=_PRIMARY
+        )),
+    ]
+
+    if data.logo_path:
+        try:
+            logo_img = Image(data.logo_path, width=1.8 * cm, height=1.8 * cm)
+        
+            empresa_data = [[logo_img, info_cell, title_cell]]
+            empresa_tbl = Table(empresa_data, colWidths=[LOGO_COL, INFO_COL, TITLE_COL])
+            empresa_tbl.setStyle(TableStyle([
+                ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
+                ('ALIGNMENT', (0, 0), (-3, 0), 'CENTER'),
+                ('VALIGN', (1, 0), (-2, 0), 'BOTTOM'),
+                ('VALIGN', (2, 0), (-1, 0), 'TOP'),
+                ('BOTTOMPADDING', (0, 0), (-1, -1), 3),
+            ]))
+        except Exception:
+            # Si el logo falla, renderizar sin él
+            empresa_data = [[info_cell, title_cell]]
+            empresa_tbl = Table(empresa_data, colWidths=[INFO_COL + LOGO_COL, TITLE_COL])
+            empresa_tbl.setStyle(TableStyle([
+                ('VALIGN', (0, 0), (-1, -1), 'TOP'),
+                ('BOTTOMPADDING', (0, 0), (-1, -1), 2),
+            ]))
+    else:
+        empresa_data = [[info_cell, title_cell]]
+        empresa_tbl = Table(empresa_data, colWidths=[INFO_COL + LOGO_COL, TITLE_COL])
+        empresa_tbl.setStyle(TableStyle([
+            ('VALIGN', (0, 0), (-1, -1), 'TOP'),
+            ('BOTTOMPADDING', (0, 0), (-1, -1), 2),
+        ]))
+
     story.append(empresa_tbl)
     story.append(HRFlowable(width='100%', thickness=1.5, color=_PRIMARY, spaceAfter=6))
 
@@ -186,6 +218,8 @@ def _build_pdf(data: DocumentInput) -> bytes:
          Paragraph('Jornada:', bold8), Paragraph(jornada_str, normal)],
         [Paragraph('Forma de Pago:', bold8), Paragraph(forma_pago_str, normal),
          Paragraph('UF Período:', bold8), Paragraph(f"${float(data.valor_uf):,.2f}", normal)],
+        [Paragraph('Renta Tributable:', bold8), Paragraph(_fmt(data.renta_tributable), normal),
+         '', ''],
     ]
     emp_tbl = Table(emp_data, colWidths=[2.8 * cm, 5.6 * cm, 2.8 * cm, 6 * cm])
     emp_tbl.setStyle(TableStyle([
@@ -236,23 +270,35 @@ def _build_pdf(data: DocumentInput) -> bytes:
          Paragraph('No Imponible', ParagraphStyle('ch', fontSize=8, fontName='Helvetica-Bold', alignment=2))],
     ]
 
-    # Sueldo base + ajuste
-    if data.sueldo_base_ajustado != data.sueldo_base:
-        hab_rows.append(_hab_row(f"Sueldo Base (${int(data.sueldo_base):,})", None, None))
-        hab_rows.append(_hab_row('Sueldo Base Ajustado (ausencias/atrasos)', data.sueldo_base_ajustado))
-    else:
-        hab_rows.append(_hab_row('Sueldo Base', data.sueldo_base))
+    # Sueldo base + otros haberes imponibles
+    hab_rows.append(_hab_row('Sueldo Base', data.sueldo_base))
+    for concepto, monto in (data.otros_haberes or []):
+        if monto and monto > ZERO:
+            hab_rows.append(_hab_row(concepto, monto))
 
+    # Descuentos proporcionales (filas negativas)
+    neg8 = ParagraphStyle('neg8', fontSize=8, textColor=colors.HexColor('#dc3545'), alignment=2)
+    if data.descuento_ausencias and data.descuento_ausencias > ZERO:
+        hab_rows.append([
+            Paragraph(f"Ausencias ({data.dias_ausencia} días)", normal),
+            Paragraph(f"-{_fmt(data.descuento_ausencias)}", neg8),
+            Paragraph('—', right8),
+        ])
+    if data.descuento_licencias and data.descuento_licencias > ZERO:
+        hab_rows.append([
+            Paragraph(f"Licencias médicas ({data.dias_licencia} días)", normal),
+            Paragraph(f"-{_fmt(data.descuento_licencias)}", neg8),
+            Paragraph('—', right8),
+        ])
+    if data.descuento_atrasos and data.descuento_atrasos > ZERO:
+        hab_rows.append([
+            Paragraph(f"Horas atrasos ({data.horas_atrasos} hrs)", normal),
+            Paragraph(f"-{_fmt(data.descuento_atrasos)}", neg8),
+            Paragraph('—', right8),
+        ])
+    
     hab_rows.append(_hab_row('Gratificación Legal', data.gratificacion_legal))
 
-    if data.aguinaldo and data.aguinaldo > ZERO:
-        hab_rows.append(_hab_row('Aguinaldo', data.aguinaldo))
-    if data.bono and data.bono > ZERO:
-        hab_rows.append(_hab_row('Bono', data.bono))
-    if data.colacion and data.colacion > ZERO:
-        hab_rows.append(_hab_row('Colación', None, data.colacion))
-    if data.movilizacion and data.movilizacion > ZERO:
-        hab_rows.append(_hab_row('Movilización', None, data.movilizacion))
     for concepto, monto in (data.otros_no_imponibles or []):
         if monto > ZERO:
             hab_rows.append(_hab_row(concepto, None, monto))
@@ -305,16 +351,13 @@ def _build_pdf(data: DocumentInput) -> bytes:
     if data.descuento_impuesto_renta and data.descuento_impuesto_renta > ZERO:
         desc_rows.append(_desc_row('Impuesto Único Segunda Categoría', data.descuento_impuesto_renta))
 
-    if data.anticipo and data.anticipo > ZERO:
-        desc_rows.append(_desc_row('Anticipo', data.anticipo))
-
     for concepto, monto in (data.otros_descuentos or []):
         if monto > ZERO:
             desc_rows.append(_desc_row(concepto, monto))
 
     total_desc = (
         data.descuento_afp + data.descuento_fondo_salud + data.descuento_adicional_isapre
-        + data.descuento_cesantia + data.descuento_impuesto_renta + data.anticipo
+        + data.descuento_cesantia + data.descuento_impuesto_renta
         + sum(m for _, m in (data.otros_descuentos or []) if m > ZERO)
     )
     desc_rows.append([
@@ -359,6 +402,33 @@ def _build_pdf(data: DocumentInput) -> bytes:
         ('ROUNDEDCORNERS', [4, 4, 4, 4]),
     ]))
     story.append(liq_tbl)
+
+    # ── Cláusula de conformidad ──────────────────────────────────────────────
+    story.append(Spacer(1, 14))
+    story.append(Paragraph(
+        'Recibí conforme el alcance líquido de la presente liquidación, no teniendo cargo '
+        'o cobro alguno que hacer por otro concepto.',
+        ParagraphStyle('clausula', fontSize=8, textColor=_GRAY, leading=11, alignment=1),
+    ))
+
+    # ── Firmas ───────────────────────────────────────────────────────────────
+    story.append(Spacer(1, 28))
+    firma_data = [[
+        Paragraph('_______________________________', ParagraphStyle('firma_line', fontSize=9, alignment=1)),
+        Paragraph('_______________________________', ParagraphStyle('firma_line', fontSize=9, alignment=1)),
+    ], [
+        Paragraph('Empleador', ParagraphStyle('firma_label', fontSize=8, fontName='Helvetica-Bold', alignment=1, textColor=_DARK)),
+        Paragraph('Trabajador', ParagraphStyle('firma_label', fontSize=8, fontName='Helvetica-Bold', alignment=1, textColor=_DARK)),
+    ], [
+        Paragraph(data.razon_social, ParagraphStyle('firma_sub', fontSize=7, textColor=_GRAY, alignment=1)),
+        Paragraph(data.nombre_completo, ParagraphStyle('firma_sub', fontSize=7, textColor=_GRAY, alignment=1)),
+    ]]
+    firma_tbl = Table(firma_data, colWidths=[8.6 * cm, 8.6 * cm])
+    firma_tbl.setStyle(TableStyle([
+        ('BOTTOMPADDING', (0, 0), (-1, -1), 2),
+        ('TOPPADDING', (0, 0), (-1, -1), 2),
+    ]))
+    story.append(firma_tbl)
 
     doc.build(story)
     return buf.getvalue()

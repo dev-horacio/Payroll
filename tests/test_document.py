@@ -60,10 +60,7 @@ def base_input(**overrides) -> DocumentInput:
         sueldo_base=Decimal('800000'),
         sueldo_base_ajustado=Decimal('800000'),
         gratificacion_legal=Decimal('200000'),
-        aguinaldo=Decimal('0'),
-        bono=Decimal('0'),
-        colacion=Decimal('0'),
-        movilizacion=Decimal('0'),
+        otros_haberes=[],
         otros_no_imponibles=[],
         base_imponible=Decimal('1000000'),
         tope_imponible_pesos=Decimal('3465000'),
@@ -74,7 +71,6 @@ def base_input(**overrides) -> DocumentInput:
         descuento_adicional_isapre=Decimal('0'),
         descuento_cesantia=Decimal('6000'),
         descuento_impuesto_renta=Decimal('0'),
-        anticipo=Decimal('0'),
         otros_descuentos=[],
         total_bruto=Decimal('1000000'),
         sueldo_liquido=Decimal('811300'),
@@ -151,7 +147,7 @@ class TestPDFEdgeCases:
 
     def test_with_anticipo(self):
         pdf = generar_pdf_liquidacion(base_input(
-            anticipo=Decimal('100000'),
+            otros_descuentos=[('Anticipo', Decimal('100000'))],
             sueldo_liquido=Decimal('711300'),
         ))
         assert isinstance(pdf, bytes)

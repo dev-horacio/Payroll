@@ -99,6 +99,8 @@
         <div class="card-header"><strong><i class="bi bi-shield-check me-2"></i>AFP y Salud</strong></div>
         <div class="card-body">
           <div class="row g-3">
+
+            {# AFP #}
             <div class="col-7">
               <label class="form-label fw-semibold">{{ form.nombre_afp.label }} <span class="text-danger">*</span></label>
               {{ form.nombre_afp }}
@@ -109,11 +111,32 @@
               {{ form.comision_afp }}
               <div class="form-text">{{ form.comision_afp.help_text }}</div>
             </div>
-            <div class="col-12">
-              <label class="form-label fw-semibold">{{ form.valor_plan_isapre_uf.label }}</label>
-              {{ form.valor_plan_isapre_uf }}
-              <div class="form-text">{{ form.valor_plan_isapre_uf.help_text }}</div>
+
+            {# Salud — switch Fonasa / ISAPRE #}
+            <div class="col-12 border-top pt-3">
+              <div class="form-check form-switch mb-3">
+                {{ form.usa_fonasa }}
+                <label class="form-check-label fw-semibold ms-2" for="id_usa_fonasa">
+                  {{ form.usa_fonasa.label }}
+                </label>
+              </div>
+
+              {# ISAPRE fields — hidden when Fonasa is active #}
+              <div id="isapre-fields" class="row g-3" style="display:none;">
+                <div class="col-12">
+                  <label class="form-label fw-semibold">{{ form.nombre_isapre.label }} <span class="text-danger">*</span></label>
+                  {{ form.nombre_isapre }}
+                  {% if form.nombre_isapre.errors %}<div class="invalid-feedback d-block">{{ form.nombre_isapre.errors.0 }}</div>{% endif %}
+                </div>
+                <div class="col-12">
+                  <label class="form-label fw-semibold">{{ form.valor_plan_isapre_uf.label }} <span class="text-danger">*</span></label>
+                  {{ form.valor_plan_isapre_uf }}
+                  <div class="form-text">{{ form.valor_plan_isapre_uf.help_text }}</div>
+                  {% if form.valor_plan_isapre_uf.errors %}<div class="invalid-feedback d-block">{{ form.valor_plan_isapre_uf.errors.0 }}</div>{% endif %}
+                </div>
+              </div>
             </div>
+
           </div>
         </div>
       </div>
@@ -160,4 +183,21 @@
 
   </div>
 </form>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+(function () {
+  const toggle = document.getElementById('id_usa_fonasa');
+  const panel  = document.getElementById('isapre-fields');
+  if (!toggle || !panel) return;
+
+  function syncPanel() {
+    panel.style.display = toggle.checked ? 'none' : '';
+  }
+
+  toggle.addEventListener('change', syncPanel);
+  syncPanel(); // run on page load
+})();
+</script>
 {% endblock %}

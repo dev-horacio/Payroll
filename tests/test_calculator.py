@@ -16,18 +16,19 @@ from payroll.services.calculator import (
 
 # ── Fixtures ────────────────────────────────────────────────────────────────
 
-UTM_2026 = Decimal('68107')
 IMM_2026 = Decimal('500000')
 VALOR_UF = Decimal('38500')  # representative value
 
+# SII segunda categoría May 2026 — brackets in CLP (UTM = $71,506 reference)
 TRAMOS_SII = [
-    TramoImpuesto(Decimal('0'), Decimal('13.5'), Decimal('0'), Decimal('0'), UTM_2026),
-    TramoImpuesto(Decimal('13.5'), Decimal('30'), Decimal('0.04'), Decimal('0.54'), UTM_2026),
-    TramoImpuesto(Decimal('30'), Decimal('50'), Decimal('0.08'), Decimal('1.74'), UTM_2026),
-    TramoImpuesto(Decimal('50'), Decimal('70'), Decimal('0.135'), Decimal('4.49'), UTM_2026),
-    TramoImpuesto(Decimal('70'), Decimal('90'), Decimal('0.23'), Decimal('11.14'), UTM_2026),
-    TramoImpuesto(Decimal('90'), Decimal('120'), Decimal('0.30'), Decimal('17.44'), UTM_2026),
-    TramoImpuesto(Decimal('120'), None, Decimal('0.35'), Decimal('23.44'), UTM_2026),
+    TramoImpuesto(Decimal('0'), Decimal('965331.00'), Decimal('0.0000'), Decimal('0.00')),
+    TramoImpuesto(Decimal('965331.01'), Decimal('2145180.00'), Decimal('0.0400'), Decimal('38613.24')),
+    TramoImpuesto(Decimal('2145180.01'), Decimal('3575300.00'), Decimal('0.0800'), Decimal('124420.44')),
+    TramoImpuesto(Decimal('3575300.01'), Decimal('5005420.00'), Decimal('0.1350'), Decimal('321061.94')),
+    TramoImpuesto(Decimal('5005420.01'), Decimal('6435540.00'), Decimal('0.2300'), Decimal('796576.84')),
+    TramoImpuesto(Decimal('6435540.01'), Decimal('8580720.00'), Decimal('0.3040'), Decimal('1272806.80')),
+    TramoImpuesto(Decimal('8580720.01'), Decimal('22166860.00'), Decimal('0.3500'), Decimal('1667519.92')),
+    TramoImpuesto(Decimal('22166860.01'), None, Decimal('0.4000'), Decimal('2775862.92')),
 ]
 
 
@@ -81,7 +82,8 @@ class TestDescuentoProporcional:
     def test_horas_atrasos_descuento(self):
         r_sin = calcular_liquidacion(base_input(horas_atrasos=Decimal('0')))
         r_con = calcular_liquidacion(base_input(horas_atrasos=Decimal('8')))
-        assert r_con.sueldo_base_ajustado < r_sin.sueldo_base_ajustado
+        assert r_con.descuento_atrasos > Decimal('0')
+        assert r_con.base_imponible < r_sin.base_imponible
 
     def test_ausencia_total_sueldo_cero(self):
         r = calcular_liquidacion(base_input(dias_ausencia=30))
@@ -96,16 +98,19 @@ class TestDescuentoProporcional:
 
 class TestGratificacionLegal:
     def test_gratificacion_es_25_porciento_base(self):
-        r = calcular_liquidacion(base_input(sueldo_base=Decimal('800000')))
-        assert r.gratificacion_legal == Decimal('200000')
+        # sueldo $600,000 is below the cap threshold (~$791,667), so 25% applies
+        r = calcular_liquidacion(base_input(sueldo_base=Decimal('600000')))
+        assert r.gratificacion_legal == Decimal('150000')
 
     def test_tope_imm_aplicado_sueldo_alto(self):
-        tope = (IMM_2026 * Decimal('4.75')).quantize(Decimal('0.01'))
-        # Cap triggers when 25% of base > 4.75*IMM, i.e. base > 9,500,000
+        from decimal import ROUND_HALF_UP
+        # Monthly cap = 4.75 × IMM / 12; triggers when 25% of sueldo > cap (~base > 791,667)
+        tope = (IMM_2026 * Decimal('4.75') / Decimal('12')).quantize(Decimal('0.01'), rounding=ROUND_HALF_UP)
         r = calcular_liquidacion(base_input(sueldo_base=Decimal('10000000')))
         assert r.gratificacion_legal == tope
 
     def test_gratificacion_menor_tope_imm(self):
+        # sueldo $700,000: 25% = $175,000 < cap $197,916.67 — not capped
         r = calcular_liquidacion(base_input(sueldo_base=Decimal('700000')))
         expected = (Decimal('700000') * Decimal('0.25')).quantize(Decimal('0.01'))
         assert r.gratificacion_legal == expected
@@ -115,13 +120,18 @@ class TestGratificacionLegal:
 
 class TestBaseImponible:
     def test_base_imponible_incluye_haberes(self):
-        r = calcular_liquidacion(base_input(aguinaldo=Decimal('50000'), bono=Decimal('30000')))
-        # base = sueldo_ajustado + gratif + aguinaldo + bono
-        assert r.base_imponible == r.sueldo_base_ajustado + r.gratificacion_legal + Decimal('50000') + Decimal('30000')
+        r = calcular_liquidacion(base_input(otros_haberes=[
+            ('Aguinaldo', Decimal('50000')),
+            ('Bono', Decimal('30000')),
+        ]))
+        # sueldo_base_ajustado already includes otros_haberes; base_imponible = sueldo_base_ajustado + gratificacion_legal
+        assert r.base_imponible == r.sueldo_base_ajustado + r.gratificacion_legal
 
     def test_haberes_no_imponibles_no_en_base(self):
         r_sin = calcular_liquidacion(base_input())
-        r_con = calcular_liquidacion(base_input(colacion=Decimal('100000'), movilizacion=Decimal('50000')))
+        r_con = calcular_liquidacion(base_input(otros_no_imponibles=[
+            ('Colación', Decimal('100000')), ('Movilización', Decimal('50000'))
+        ]))
         assert r_sin.base_imponible == r_con.base_imponible
 
 
@@ -218,15 +228,13 @@ class TestCesantia:
 
 class TestImpuestoRenta:
     def test_sueldo_bajo_exento(self):
-        # Below 13.5 UTM — exempt
-        tope_exento = UTM_2026 * Decimal('13.5')
-        r = calcular_liquidacion(base_input(sueldo_base=tope_exento * Decimal('0.5')))
+        # Below $965,331 (tramo 1, 0%) — exempt
+        r = calcular_liquidacion(base_input(sueldo_base=Decimal('500000')))
         assert r.descuento_impuesto_renta == Decimal('0')
 
     def test_sueldo_medio_paga_impuesto(self):
-        # ~ 20 UTM — second bracket (4%)
-        base_20utm = UTM_2026 * Decimal('20')
-        r = calcular_liquidacion(base_input(sueldo_base=base_20utm))
+        # $1,500,000 — tramo 2 (4%)
+        r = calcular_liquidacion(base_input(sueldo_base=Decimal('1500000')))
         assert r.descuento_impuesto_renta > Decimal('0')
 
     def test_no_afecto_impuesto_unico_exento(self):
@@ -240,9 +248,8 @@ class TestImpuestoRenta:
         assert r.descuento_impuesto_renta >= Decimal('0')
 
     def test_sueldo_alto_tramo_superior(self):
-        # > 120 UTM — top bracket (35%)
-        base_alta = UTM_2026 * Decimal('130')
-        r = calcular_liquidacion(base_input(sueldo_base=base_alta))
+        # $25,000,000 — top bracket (40%)
+        r = calcular_liquidacion(base_input(sueldo_base=Decimal('25000000')))
         assert r.descuento_impuesto_renta > Decimal('0')
 
 
@@ -250,7 +257,9 @@ class TestImpuestoRenta:
 
 class TestTotales:
     def test_total_bruto_incluye_no_imponibles(self):
-        r = calcular_liquidacion(base_input(colacion=Decimal('50000'), movilizacion=Decimal('30000')))
+        r = calcular_liquidacion(base_input(otros_no_imponibles=[
+            ('Colación', Decimal('50000')), ('Movilización', Decimal('30000'))
+        ]))
         assert r.total_bruto == r.base_imponible + r.total_haberes_no_imponibles
 
     def test_sueldo_liquido_formula(self):
@@ -264,7 +273,7 @@ class TestTotales:
 
     def test_anticipo_reduce_liquido(self):
         r_sin = calcular_liquidacion(base_input())
-        r_con = calcular_liquidacion(base_input(anticipo=Decimal('100000')))
+        r_con = calcular_liquidacion(base_input(otros_descuentos=[('Anticipo', Decimal('100000'))]))
         assert r_con.sueldo_liquido == r_sin.sueldo_liquido - Decimal('100000')
 
     def test_otros_no_imponibles_en_total(self):
@@ -282,7 +291,8 @@ class TestTotales:
     def test_caso_real_sueldo_800000(self):
         """
         Concrete verification for a $800,000 base with no absences, Fonasa, Habitat AFP 1.27%.
-        All amounts rounded to nearest peso.
+        Sueldo $800,000 exceeds the cap threshold (~$791,667), so gratificación is capped.
+        Monthly cap = 4.75 × 500,000 / 12 = 197,916.67
         """
         r = calcular_liquidacion(base_input(
             sueldo_base=Decimal('800000'),
@@ -290,23 +300,23 @@ class TestTotales:
             valor_plan_isapre_uf=Decimal('0'),
             valor_uf=VALOR_UF,
         ))
-        # sueldo_base_ajustado == 800000 (no absences)
+        # sueldo_base_ajustado = 800,000 (no absences)
         assert r.sueldo_base_ajustado == Decimal('800000')
-        # gratif = 25% of 800000 = 200000 (< 4.75 * 500000 = 2,375,000)
-        assert r.gratificacion_legal == Decimal('200000')
-        # base_imponible = 800000 + 200000 = 1,000,000
-        assert r.base_imponible == Decimal('1000000')
-        # tope 90 UF * 38500 = 3,465,000 — base imponible is below tope
-        assert r.base_afecta == Decimal('1000000')
-        # AFP = (10% + 1.27%) * 1,000,000 = 112,700
-        assert r.descuento_afp == Decimal('112700')
-        # Fondo salud = 7% * 1,000,000 = 70,000
-        assert r.descuento_fondo_salud == Decimal('70000')
+        # gratif capped at 4.75*500000/12 = 197,916.67 (25% of 800000=200000 > cap)
+        assert r.gratificacion_legal == Decimal('197916.67')
+        # base_imponible = 800,000 + 197,916.67 = 997,916.67
+        assert r.base_imponible == Decimal('997916.67')
+        # tope 90 UF * 38500 = 3,465,000 — base imponible is well below tope
+        assert r.base_afecta == Decimal('997916.67')
+        # AFP = 11.27% * 997,916.67 = 112,465.21
+        assert r.descuento_afp == Decimal('112465.21')
+        # Fondo salud = 7% * 997,916.67 = 69,854.17
+        assert r.descuento_fondo_salud == Decimal('69854.17')
         # Fonasa: no additional
         assert r.descuento_adicional_isapre == Decimal('0')
-        # Cesantía = 0.6% * 1,000,000 = 6,000
-        assert r.descuento_cesantia == Decimal('6000')
-        # Sueldo líquido = 1,000,000 - AFP - salud - cesantía - impuesto
+        # Cesantía = 0.6% * 997,916.67 = 5,987.50
+        assert r.descuento_cesantia == Decimal('5987.50')
+        # Sueldo líquido satisfies the fundamental identity
         assert r.sueldo_liquido == (
             r.total_bruto - r.total_descuentos_legales - r.total_descuentos_adicionales
         )

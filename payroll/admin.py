@@ -1,7 +1,7 @@
 from django.contrib import admin
 from .models import (
     Empleado, PeriodoUF, Liquidacion, LiquidacionItem,
-    EmailLog, ConfiguracionEmpresa, ParametrosLegales, TramosImpuesto,
+    EmailLog, ConfiguracionEmpresa, ParametrosLegales, TramosImpuesto, ValorUTM,
 )
 
 
@@ -53,5 +53,11 @@ class ParametrosLegalesAdmin(admin.ModelAdmin):
 
 @admin.register(TramosImpuesto)
 class TramosImpuestoAdmin(admin.ModelAdmin):
-    list_display = ['desde_utm', 'hasta_utm', 'factor', 'descuento_utm', 'utm_vigente']
-    ordering = ['desde_utm']
+    list_display = ['desde_clp', 'hasta_clp', 'factor', 'cantidad_a_rebajar']
+    ordering = ['desde_clp']
+
+
+@admin.register(ValorUTM)
+class ValorUTMAdmin(admin.ModelAdmin):
+    list_display = ['mes', 'anio', 'valor']
+    ordering = ['-anio', '-mes']

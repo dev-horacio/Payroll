@@ -6,7 +6,7 @@ from dataclasses import dataclass, field
 from typing import Callable, Optional
 
 from django.conf import settings
-from django.core.mail import EmailMessage, get_connection
+from django.core.mail import EmailMessage, get_connection, send_mail
 
 
 @dataclass
@@ -45,9 +45,10 @@ def enviar_liquidacion(
     if not email_destino or not email_destino.strip():
         raise ValueError("email_destino no puede estar vacío")
 
-    subject = f"Liquidación de Sueldo - {nombre_empleado} - {periodo_label}"
+    nombre_empleado_split = nombre_empleado.strip().split()
+    subject = f"Liquidación de Sueldo - {periodo_label}"
     body = (
-        f"Estimado/a {nombre_empleado},\n\n"
+        f"Estimado/a {nombre_empleado_split[0]},\n\n"
         f"Adjunto encontrará su liquidación de sueldo correspondiente al período {periodo_label}.\n\n"
         "Saludos,\nDepartamento de Recursos Humanos"
     )
@@ -62,6 +63,7 @@ def enviar_liquidacion(
         )
         msg.attach(filename, pdf_bytes, 'application/pdf')
         msg.send()
+        print(f"Email enviado exitosamente a {email_destino} para liquidación ID {liquidacion_id}")
         return EnvioResult(
             liquidacion_id=liquidacion_id,
             exitoso=True,

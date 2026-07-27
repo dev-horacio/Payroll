@@ -12,77 +12,105 @@
     "model": "payroll.tramosimpuesto",
     "pk": 1,
     "fields": {
-      "desde_utm": "0.0000",
-      "hasta_utm": "13.5000",
+      "desde_clp": "0.00",
+      "hasta_clp": "965331.00",
       "factor": "0.0000",
-      "descuento_utm": "0.0000",
-      "utm_vigente": "68107.00"
+      "cantidad_a_rebajar": "0.00",
+      "mes": 7,
+      "anio": 2026
     }
   },
   {
     "model": "payroll.tramosimpuesto",
     "pk": 2,
     "fields": {
-      "desde_utm": "13.5000",
-      "hasta_utm": "30.0000",
+      "desde_clp": "965331.01",
+      "hasta_clp": "2145180.00",
       "factor": "0.0400",
-      "descuento_utm": "0.5400",
-      "utm_vigente": "68107.00"
+      "cantidad_a_rebajar": "38613.24",
+      "mes": 7,
+      "anio": 2026
     }
   },
   {
     "model": "payroll.tramosimpuesto",
     "pk": 3,
     "fields": {
-      "desde_utm": "30.0000",
-      "hasta_utm": "50.0000",
+      "desde_clp": "2145180.01",
+      "hasta_clp": "3575300.00",
       "factor": "0.0800",
-      "descuento_utm": "1.7400",
-      "utm_vigente": "68107.00"
+      "cantidad_a_rebajar": "124420.44",
+      "mes": 7,
+      "anio": 2026
     }
   },
   {
     "model": "payroll.tramosimpuesto",
     "pk": 4,
     "fields": {
-      "desde_utm": "50.0000",
-      "hasta_utm": "70.0000",
+      "desde_clp": "3575300.01",
+      "hasta_clp": "5005420.00",
       "factor": "0.1350",
-      "descuento_utm": "4.4900",
-      "utm_vigente": "68107.00"
+      "cantidad_a_rebajar": "321061.94",
+      "mes": 7,
+      "anio": 2026
     }
   },
   {
     "model": "payroll.tramosimpuesto",
     "pk": 5,
     "fields": {
-      "desde_utm": "70.0000",
-      "hasta_utm": "90.0000",
+      "desde_clp": "5005420.01",
+      "hasta_clp": "6435540.00",
       "factor": "0.2300",
-      "descuento_utm": "11.1400",
-      "utm_vigente": "68107.00"
+      "cantidad_a_rebajar": "796576.84",
+      "mes": 7,
+      "anio": 2026
     }
   },
   {
     "model": "payroll.tramosimpuesto",
     "pk": 6,
     "fields": {
-      "desde_utm": "90.0000",
-      "hasta_utm": "120.0000",
-      "factor": "0.3000",
-      "descuento_utm": "17.4400",
-      "utm_vigente": "68107.00"
+      "desde_clp": "6435540.01",
+      "hasta_clp": "8580720.00",
+      "factor": "0.3040",
+      "cantidad_a_rebajar": "1272806.80",
+      "mes": 7,
+      "anio": 2026
     }
   },
   {
     "model": "payroll.tramosimpuesto",
     "pk": 7,
     "fields": {
-      "desde_utm": "120.0000",
-      "hasta_utm": null,
+      "desde_clp": "8580720.01",
+      "hasta_clp": "22166860.00",
       "factor": "0.3500",
-      "descuento_utm": "23.4400",
-      "utm_vigente": "68107.00"
+      "cantidad_a_rebajar": "1667519.92",
+      "mes": 7,
+      "anio": 2026
+    }
+  },
+  {
+    "model": "payroll.tramosimpuesto",
+    "pk": 8,
+    "fields": {
+      "desde_clp": "22166860.01",
+      "hasta_clp": null,
+      "factor": "0.4000",
+      "cantidad_a_rebajar": "2775862.92",
+      "mes": 7,
+      "anio": 2026
+    }
+  },
+  {
+    "model": "payroll.valorutm",
+    "pk": 1,
+    "fields": {
+      "mes": 5,
+      "anio": 2026,
+      "valor": "71506.00"
     }
   },
   {

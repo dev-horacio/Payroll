@@ -41,17 +41,26 @@
   </table>
 </div>
 
-<form method="post" action="{% url 'payroll:send-execute' %}">
+<form method="post" action="{% url 'payroll:send-execute' %}" id="confirm-form">
   {% csrf_token %}
   <input type="hidden" name="mes" value="{{ mes }}">
   <input type="hidden" name="anio" value="{{ anio }}">
   <div class="d-flex gap-2">
-    <button type="submit" class="btn btn-success">
+    <button type="submit" class="btn btn-success" id="btn-enviar">
       <i class="bi bi-send me-1"></i>Enviar {{ para_enviar|length }} liquidación{{ para_enviar|length|pluralize:"es" }}
     </button>
     <a href="{% url 'payroll:send-index' %}" class="btn btn-outline-secondary">Cancelar</a>
   </div>
 </form>
+{% block extra_js %}
+<script>
+document.getElementById('confirm-form').addEventListener('submit', function () {
+  const btn = document.getElementById('btn-enviar');
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Enviando…';
+});
+</script>
+{% endblock %}
 {% else %}
 <div class="alert alert-warning">
   <i class="bi bi-exclamation-triangle me-1"></i>

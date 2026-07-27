@@ -21,6 +21,7 @@ INSTALLED_APPS = [
     'django.contrib.sessions',
     'django.contrib.messages',
     'django.contrib.staticfiles',
+    'django.contrib.humanize',
     'payroll',
 ]
 
@@ -78,22 +79,28 @@ LOGOUT_REDIRECT_URL = '/login/'
 SESSION_COOKIE_AGE = env('SESSION_COOKIE_AGE')
 SESSION_SAVE_EVERY_REQUEST = True
 
-LANGUAGE_CODE = 'es-cl'
-TIME_ZONE = 'America/Santiago'
+LANGUAGE_CODE = 'es-ar'
 USE_I18N = True
+#TIME_ZONE = 'America/Santiago'
 USE_TZ = True
+
 
 STATIC_URL = '/static/'
 STATICFILES_DIRS = [BASE_DIR / 'static']
 
+MEDIA_URL = '/media/'
+MEDIA_ROOT = BASE_DIR / 'media'
+
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 
-EMAIL_BACKEND = env('EMAIL_BACKEND', default='django.core.mail.backends.console.EmailBackend')
-EMAIL_HOST = env('EMAIL_HOST', default='')
-EMAIL_PORT = env.int('EMAIL_PORT', default=587)
-EMAIL_HOST_USER = env('EMAIL_HOST_USER', default='')
-EMAIL_HOST_PASSWORD = env('EMAIL_HOST_PASSWORD', default='')
-EMAIL_USE_TLS = env.bool('EMAIL_USE_TLS', default=True)
-DEFAULT_FROM_EMAIL = env('DEFAULT_FROM_EMAIL', default='noreply@payroll.local')
+EMAIL_BACKEND = env('EMAIL_BACKEND', default='django.core.mail.backends.smtp.EmailBackend')
+EMAIL_HOST = env('EMAIL_HOST', default='mail.vetbellavista.cl')
+EMAIL_PORT = env.int('EMAIL_PORT', default=465)
+EMAIL_HOST_USER = env('EMAIL_HOST_USER', default='rrhh@vetbellavista.cl')
+EMAIL_HOST_PASSWORD = env('EMAIL_HOST_PASSWORD', default='vet$ender_!')
+EMAIL_USE_TLS = env.bool('EMAIL_USE_TLS', default=False)
+DEFAULT_FROM_EMAIL = env('DEFAULT_FROM_EMAIL', default='rrhh@vetbellavista.cl')
+EMAIL_USE_SSL = True
+
 
 LOCALE_PATHS = [BASE_DIR / 'locale']

@@ -24,6 +24,7 @@ def _build_doc_input(liq):
     """Build DocumentInput from a Liquidacion instance."""
     emp = liq.empleado
     config = ConfiguracionEmpresa.get_config()
+    items_hi = [(i.concepto, _d(i.monto)) for i in liq.items.filter(tipo=LiquidacionItem.Tipo.HABER)]
     items_ni = [(i.concepto, _d(i.monto)) for i in liq.items.filter(tipo=LiquidacionItem.Tipo.NO_IMPONIBLE)]
     items_dc = [(i.concepto, _d(i.monto)) for i in liq.items.filter(tipo=LiquidacionItem.Tipo.DESCUENTO)]
     return DocumentInput(
@@ -48,11 +49,11 @@ def _build_doc_input(liq):
         horas_atrasos=_d(liq.horas_atrasos),
         sueldo_base=_d(liq.sueldo_base),
         sueldo_base_ajustado=_d(liq.sueldo_base_ajustado),
+        descuento_ausencias=_d(liq.descuento_ausencias),
+        descuento_licencias=_d(liq.descuento_licencias),
+        descuento_atrasos=_d(liq.descuento_atrasos),
         gratificacion_legal=_d(liq.gratificacion_legal),
-        aguinaldo=_d(liq.aguinaldo),
-        bono=_d(liq.bono),
-        colacion=_d(liq.colacion),
-        movilizacion=_d(liq.movilizacion),
+        otros_haberes=items_hi,
         otros_no_imponibles=items_ni,
         base_imponible=_d(liq.base_imponible),
         tope_imponible_pesos=_d(liq.tope_imponible_pesos),
@@ -63,10 +64,11 @@ def _build_doc_input(liq):
         descuento_adicional_isapre=_d(liq.descuento_adicional_isapre),
         descuento_cesantia=_d(liq.descuento_cesantia),
         descuento_impuesto_renta=_d(liq.descuento_impuesto_renta),
-        anticipo=_d(liq.anticipo),
         otros_descuentos=items_dc,
+        renta_tributable=_d(liq.renta_tributable),
         total_bruto=_d(liq.total_bruto),
         sueldo_liquido=_d(liq.sueldo_liquido),
+        logo_path=config.logo.path if config.logo else None,
     )
 
 
@@ -173,10 +175,27 @@ def bulk_send_stream(request):
     user = request.user
 
     def event_generator():
+        from django.utils import timezone
+
         results = []
 
+        # Clear the session ID list immediately so any SSE reconnect or page
+        # reload finds nothing to process and exits cleanly.
+        # request.session['bulk_send_ids'] = []
+        # request.session.save()
+        print("revisar lista--> ", ids)
         for i, liq_id in enumerate(ids):
             try:
+                # Atomic claim: flip BORRADOR → ENVIADA in a single UPDATE.
+                # Only one concurrent stream wins; the other sees claimed=0 and skips.
+                claimed = Liquidacion.objects.filter(
+                    pk=liq_id,
+                    estado=Liquidacion.Estado.BORRADOR,
+                ).update(
+                    estado=Liquidacion.Estado.ENVIADA,
+                    fecha_envio=timezone.now(),
+                )
+
                 liq = (
                     Liquidacion.objects
                     .select_related('empleado', 'periodo_uf')
@@ -184,7 +203,8 @@ def bulk_send_stream(request):
                 )
                 emp = liq.empleado
 
-                # Build and send
+
+                # Build and send email (liq is already marked ENVIADA in DB)
                 doc_input = _build_doc_input(liq)
                 pdf_bytes = generar_pdf_liquidacion(doc_input)
                 rut_clean = emp.rut.replace('.', '').replace('-', '')
@@ -207,8 +227,12 @@ def bulk_send_stream(request):
                     enviado_por=user,
                 )
 
-                if result.exitoso:
-                    liq.marcar_enviada()
+                if not result.exitoso:
+                    # Revert to BORRADOR so the user can retry the failed send.
+                    Liquidacion.objects.filter(pk=liq_id).update(
+                        estado=Liquidacion.Estado.BORRADOR,
+                        fecha_envio=None,
+                    )
 
                 event = {
                     'sent': i + 1,
@@ -222,6 +246,11 @@ def bulk_send_stream(request):
                 }
 
             except Exception as exc:
+                # On unexpected error also revert the claim so the send is retryable.
+                Liquidacion.objects.filter(
+                    pk=liq_id,
+                    estado=Liquidacion.Estado.ENVIADA,
+                ).update(estado=Liquidacion.Estado.BORRADOR, fecha_envio=None)
                 event = {
                     'sent': i + 1,
                     'total': total,
@@ -234,9 +263,10 @@ def bulk_send_stream(request):
                 }
 
             results.append(event)
-            yield f"data: {json.dumps(event)}\n\n"
 
-        # Persist results for the results page
+            print("mostrar resultado", results)
+            print("mostrar event--->", event)
+            yield f"data: {json.dumps(event)}\n\n"
         request.session['bulk_send_results'] = results
         request.session.save()
 

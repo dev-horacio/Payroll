@@ -39,6 +39,7 @@ class EmployeeDetailView(LoginRequiredMixin, DetailView):
     def get_context_data(self, **kwargs):
         ctx = super().get_context_data(**kwargs)
         ctx['liquidaciones'] = self.object.liquidaciones.select_related('periodo_uf').order_by('-anio', '-mes')
+        ctx['comision_afp_formateada'] = self.object.comision_afp * 100
         return ctx
 
 

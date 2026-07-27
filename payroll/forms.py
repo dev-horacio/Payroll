@@ -1,7 +1,7 @@
 from django import forms
 from django.core.exceptions import ValidationError
 
-from .models import Empleado, Liquidacion, LiquidacionItem, PeriodoUF, ConfiguracionEmpresa, ParametrosLegales, TramosImpuesto
+from .models import Empleado, Liquidacion, LiquidacionItem, PeriodoUF, ConfiguracionEmpresa, ParametrosLegales, TramosImpuesto, ValorUTM
 from .validators import validate_rut
 
 
@@ -20,7 +20,38 @@ class BootstrapMixin:
                 widget.attrs.setdefault('class', 'form-control')
 
 
+_AFP_CHOICES = [
+    ('', '— Seleccione AFP —'),
+    ('Uno', 'Uno'),
+    ('Modelo', 'Modelo'),
+    ('Planvital', 'Planvital'),
+    ('Habitat', 'Hábitat'),
+    ('Capital', 'Capital'),
+    ('Cuprum', 'Cuprum'),
+    ('Provida', 'Provida'),
+]
+
+_ISAPRE_CHOICES = [
+    ('', '— Seleccione ISAPRE —'),
+    ('Banmedica', 'Banmédica'),
+    ('Colmena', 'Colmena'),
+    ('Consalud', 'Consalud'),
+    ('CruzBlanca', 'Cruz Blanca'),
+    ('Esencial', 'Esencial'),
+    ('NuevaMasvida', 'Nueva Masvida'),
+    ('VidasTres', 'Vida Tres'),
+]
+
+
 class EmpleadoForm(BootstrapMixin, forms.ModelForm):
+    # Non-model switch: True = Fonasa, False = ISAPRE
+    usa_fonasa = forms.BooleanField(
+        required=False,
+        initial=True,
+        widget=forms.CheckboxInput(attrs={'role': 'switch', 'id': 'id_usa_fonasa'}),
+        label='Fonasa',
+    )
+
     class Meta:
         model = Empleado
         fields = [
@@ -28,12 +59,15 @@ class EmpleadoForm(BootstrapMixin, forms.ModelForm):
             'cargo', 'fecha_ingreso', 'centro_costo', 'jornada', 'forma_pago',
             'dias_trabajados',
             'afecto_leyes_sociales', 'afecto_seguro_cesantia', 'afecto_impuesto_unico',
-            'nombre_afp', 'comision_afp', 'valor_plan_isapre_uf',
+            'nombre_afp', 'comision_afp',
+            'nombre_isapre', 'valor_plan_isapre_uf',
             'dias_ausencia_default', 'dias_licencia_default', 'horas_atrasos_default',
         ]
         widgets = {
-            'fecha_nacimiento': forms.DateInput(attrs={'type': 'date'}),
-            'fecha_ingreso': forms.DateInput(attrs={'type': 'date'}),
+            'fecha_nacimiento': forms.DateInput(attrs={'type': 'date'}, format='%Y-%m-%d'),
+            'fecha_ingreso': forms.DateInput(attrs={'type': 'date'}, format='%Y-%m-%d'),
+            'nombre_afp': forms.Select(choices=_AFP_CHOICES),
+            'nombre_isapre': forms.Select(choices=_ISAPRE_CHOICES),
         }
         labels = {
             'nombre_completo': 'Nombre completo',
@@ -52,16 +86,36 @@ class EmpleadoForm(BootstrapMixin, forms.ModelForm):
             'afecto_impuesto_unico': 'Afecto a impuesto único',
             'nombre_afp': 'AFP',
             'comision_afp': 'Comisión AFP (%)',
-            'valor_plan_isapre_uf': 'Plan ISAPRE (UF) — dejar en 0 si es Fonasa',
+            'nombre_isapre': 'ISAPRE',
+            'valor_plan_isapre_uf': 'Valor plan mensual (UF)',
             'dias_ausencia_default': 'Días de ausencia (default)',
             'dias_licencia_default': 'Días de licencia (default)',
             'horas_atrasos_default': 'Horas de atrasos (default)',
         }
         help_texts = {
             'rut': 'Formato: 12.345.678-9 o 12345678-9',
-            'comision_afp': 'Ej: 1.3 para 1.3%. Se ingresa como porcentaje (no como decimal).',
-            'valor_plan_isapre_uf': 'Valor mensual del plan en UF. Ingresar 0 si el empleado es Fonasa.',
+            'comision_afp': 'Ej: 1.3 para 1.3%.',
+            'valor_plan_isapre_uf': 'Valor mensual del plan en UF.',
         }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        # Initialise the switch from the instance when editing
+        if self.instance and self.instance.pk:
+            self.fields['usa_fonasa'].initial = not self.instance.tiene_isapre
+
+    def clean(self):
+        cleaned = super().clean()
+        usa_fonasa = cleaned.get('usa_fonasa')
+        if usa_fonasa:
+            cleaned['nombre_isapre'] = ''
+            cleaned['valor_plan_isapre_uf'] = 0
+        else:
+            if not cleaned.get('nombre_isapre'):
+                self.add_error('nombre_isapre', 'Seleccione una ISAPRE.')
+            if not cleaned.get('valor_plan_isapre_uf'):
+                self.add_error('valor_plan_isapre_uf', 'Ingrese el valor mensual del plan en UF.')
+        return cleaned
 
     def clean_rut(self):
         rut = self.cleaned_data.get('rut', '').strip()
@@ -108,15 +162,6 @@ _LIQUIDACION_LABELS = {
     'horas_atrasos': 'Horas de atrasos',
     'sueldo_base': 'Sueldo base ($)',
     'gratificacion_legal': 'Gratificación legal ($)',
-    'aguinaldo': 'Aguinaldo ($)',
-    'bono': 'Bono ($)',
-    'colacion': 'Colación ($)',
-    'movilizacion': 'Movilización ($)',
-    'descuento_afp': 'Descuento AFP ($)',
-    'descuento_fondo_salud': 'Descuento salud ($)',
-    'descuento_cesantia': 'Descuento cesantía ($)',
-    'descuento_impuesto_renta': 'Descto impuesto a la renta ($)',
-    'anticipo': 'Anticipo ($)',
 }
 
 
@@ -137,9 +182,7 @@ class LiquidacionForm(BootstrapMixin, forms.ModelForm):
         fields = [
             'empleado', 'mes', 'anio',
             'dias_ausencia', 'dias_licencia', 'horas_atrasos',
-            'sueldo_base', 'gratificacion_legal', 'aguinaldo', 'bono',
-            'colacion', 'movilizacion',
-            'descuento_afp','descuento_fondo_salud','descuento_cesantia','descuento_impuesto_renta','anticipo',
+            'sueldo_base',
         ]
         widgets = {'mes': forms.Select(choices=_MES_CHOICES)}
         labels = _LIQUIDACION_LABELS
@@ -167,9 +210,7 @@ class LiquidacionUpdateForm(BootstrapMixin, forms.ModelForm):
         model = Liquidacion
         fields = [
             'dias_ausencia', 'dias_licencia', 'horas_atrasos',
-            'sueldo_base', 'aguinaldo', 'bono',
-            'colacion', 'movilizacion',
-            'anticipo',
+            'sueldo_base',
         ]
         labels = _LIQUIDACION_LABELS
 
@@ -189,7 +230,7 @@ LiquidacionItemFormSet = forms.inlineformset_factory(
     Liquidacion,
     LiquidacionItem,
     form=LiquidacionItemForm,
-    extra=1,
+    extra=0,
     can_delete=True,
 )
 
@@ -197,13 +238,14 @@ LiquidacionItemFormSet = forms.inlineformset_factory(
 class ConfiguracionEmpresaForm(BootstrapMixin, forms.ModelForm):
     class Meta:
         model = ConfiguracionEmpresa
-        fields = ['razon_social', 'rut_empresa', 'direccion', 'giro', 'telefono']
+        fields = ['razon_social', 'rut_empresa', 'direccion', 'giro', 'telefono', 'logo']
         labels = {
             'razon_social': 'Razón social',
             'rut_empresa': 'RUT empresa',
             'direccion': 'Dirección',
             'giro': 'Giro',
             'telefono': 'Teléfono',
+            'logo': 'Logo empresa (PNG/JPG)',
         }
 
 
@@ -223,7 +265,38 @@ class ParametrosLegalesForm(BootstrapMixin, forms.ModelForm):
 
 TramosImpuestoFormSet = forms.modelformset_factory(
     TramosImpuesto,
-    fields=['desde_utm', 'hasta_utm', 'factor', 'descuento_utm', 'utm_vigente'],
+    fields=['desde_clp', 'hasta_clp', 'factor', 'cantidad_a_rebajar'],
     extra=0,
     can_delete=False,
 )
+
+
+class TramosImpuestoPeriodoForm(forms.Form):
+    MESES = [
+        (1, 'Enero'), (2, 'Febrero'), (3, 'Marzo'), (4, 'Abril'),
+        (5, 'Mayo'), (6, 'Junio'), (7, 'Julio'), (8, 'Agosto'),
+        (9, 'Septiembre'), (10, 'Octubre'), (11, 'Noviembre'), (12, 'Diciembre'),
+    ]
+    mes = forms.ChoiceField(choices=MESES, label='Mes')
+    anio = forms.IntegerField(
+        min_value=2020, max_value=2099, label='Año',
+        widget=forms.NumberInput(attrs={'class': 'form-control form-control-sm', 'style': 'width:90px'}),
+    )
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields['mes'].widget.attrs.update({'class': 'form-select form-select-sm', 'style': 'width:130px'})
+
+
+class ValorUTMForm(BootstrapMixin, forms.ModelForm):
+    class Meta:
+        model = ValorUTM
+        fields = ['mes', 'anio', 'valor']
+        labels = {
+            'mes': 'Mes',
+            'anio': 'Año',
+            'valor': 'Valor UTM (en pesos)',
+        }
+        widgets = {
+            'mes': forms.Select(choices=[(i, f'{i:02d}') for i in range(1, 13)]),
+        }

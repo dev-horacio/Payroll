@@ -23,16 +23,12 @@ def _d(v):
     return Decimal(str(v))
 
 
-def _build_calculator_input(liq, periodo_uf, params, tramos, items_ni, items_dc):
+def _build_calculator_input(liq, periodo_uf, params, tramos, items_hi, items_ni, items_dc):
     emp = liq.empleado
     return CalculatorInput(
         sueldo_base=_d(liq.sueldo_base),
-        aguinaldo=_d(liq.aguinaldo),
-        bono=_d(liq.bono),
-        colacion=_d(liq.colacion),
-        movilizacion=_d(liq.movilizacion),
+        otros_haberes=[(i.concepto, _d(i.monto)) for i in items_hi],
         otros_no_imponibles=[(i.concepto, _d(i.monto)) for i in items_ni],
-        anticipo=_d(liq.anticipo),
         otros_descuentos=[(i.concepto, _d(i.monto)) for i in items_dc],
         dias_trabajados=emp.dias_trabajados,
         dias_ausencia=liq.dias_ausencia,
@@ -46,24 +42,28 @@ def _build_calculator_input(liq, periodo_uf, params, tramos, items_ni, items_dc)
         tope_imponible_uf=_d(params.tope_imponible_uf),
         tramos_impuesto=[
             CalcTramo(
-                desde_utm=_d(t.desde_utm),
-                hasta_utm=_d(t.hasta_utm) if t.hasta_utm else None,
+                desde_clp=_d(t.desde_clp),
+                hasta_clp=_d(t.hasta_clp) if t.hasta_clp else None,
                 factor=_d(t.factor),
-                descuento_utm=_d(t.descuento_utm),
-                utm_vigente=_d(t.utm_vigente),
+                cantidad_a_rebajar=_d(t.cantidad_a_rebajar),
             )
             for t in tramos
         ],
         afecto_impuesto_unico=emp.afecto_impuesto_unico,
+        afecto_leyes_sociales=emp.afecto_leyes_sociales,
     )
 
 
 def _apply_result(liq, result):
     liq.sueldo_base_ajustado = result.sueldo_base_ajustado
+    liq.descuento_ausencias = result.descuento_ausencias
+    liq.descuento_licencias = result.descuento_licencias
+    liq.descuento_atrasos = result.descuento_atrasos
     liq.gratificacion_legal = result.gratificacion_legal
     liq.base_imponible = result.base_imponible
     liq.base_afecta = result.base_afecta
     liq.tope_imponible_pesos = result.tope_imponible_pesos
+    liq.renta_tributable = result.renta_tributable
     liq.descuento_afp = result.descuento_afp
     liq.descuento_fondo_salud = result.descuento_fondo_salud
     liq.descuento_adicional_isapre = result.descuento_adicional_isapre
@@ -78,13 +78,18 @@ def _run_calculator(request, liq):
     """Run the calculator on a saved liquidacion and persist results. Returns True on success."""
     periodo_uf = liq.periodo_uf
     params = ParametrosLegales.get_vigente()
-    tramos = list(TramosImpuesto.objects.all())
+    tramos = list(TramosImpuesto.objects.filter(mes=liq.mes, anio=liq.anio).order_by('desde_clp'))
     if not params or not tramos:
-        messages.warning(request, 'Faltan parámetros legales o tramos de impuesto. Configurar en Configuración.')
+        messages.warning(
+            request,
+            f'Faltan parámetros legales o tramos de impuesto para {liq.mes:02d}/{liq.anio}. '
+            'Configurar en Configuración → Tramos Impuesto.',
+        )
         return False
+    items_hi = liq.items.filter(tipo=LiquidacionItem.Tipo.HABER)
     items_ni = liq.items.filter(tipo=LiquidacionItem.Tipo.NO_IMPONIBLE)
     items_dc = liq.items.filter(tipo=LiquidacionItem.Tipo.DESCUENTO)
-    calc_input = _build_calculator_input(liq, periodo_uf, params, tramos, items_ni, items_dc)
+    calc_input = _build_calculator_input(liq, periodo_uf, params, tramos, items_hi, items_ni, items_dc)
     result = calcular_liquidacion(calc_input)
     _apply_result(liq, result)
     if result.sueldo_base_ajustado < _d(params.imm_mensual):
@@ -140,6 +145,8 @@ class LiquidacionDetailView(LoginRequiredMixin, DetailView):
 
     def get_context_data(self, **kwargs):
         ctx = super().get_context_data(**kwargs)
+        ctx['descuento_atrasos'] = self.object.sueldo_base_ajustado - self.object.sueldo_base
+        ctx['items_haberes'] = self.object.items.filter(tipo=LiquidacionItem.Tipo.HABER)
         ctx['items_no_imponibles'] = self.object.items.filter(tipo=LiquidacionItem.Tipo.NO_IMPONIBLE)
         ctx['items_descuentos'] = self.object.items.filter(tipo=LiquidacionItem.Tipo.DESCUENTO)
         ctx['email_logs'] = self.object.email_logs.all()
@@ -197,6 +204,14 @@ class LiquidacionCreateView(LoginRequiredMixin, CreateView):
 
         item_formset = LiquidacionItemFormSet(self.request.POST, prefix='items')
         if not item_formset.is_valid():
+            for i, form_errors in enumerate(item_formset.errors):
+                if form_errors:
+                    messages.error(self.request, f'Error en ítem {i}: {form_errors}')
+            non_form = item_formset.non_form_errors()
+            if non_form:
+                messages.error(self.request, f'Error en ítems: {non_form}')
+            if not any(item_formset.errors) and not non_form:
+                messages.warning(self.request, 'Error al procesar los ítems de la liquidación.')
             return self.form_invalid(form)
 
         liq = form.save(commit=False)
@@ -239,6 +254,12 @@ class LiquidacionUpdateView(LoginRequiredMixin, UpdateView):
             self.request.POST, instance=self.object, prefix='items'
         )
         if not item_formset.is_valid():
+            for i, form_errors in enumerate(item_formset.errors):
+                if form_errors:
+                    messages.error(self.request, f'Error en ítem {i}: {form_errors}')
+            non_form = item_formset.non_form_errors()
+            if non_form:
+                messages.error(self.request, f'Error en formulario de ítems: {non_form}')
             return self.form_invalid(form)
 
         liq = form.save()
@@ -283,25 +304,26 @@ def liquidation_pdf(request, pk):
         horas_atrasos=_d(liq.horas_atrasos),
         sueldo_base=_d(liq.sueldo_base),
         sueldo_base_ajustado=_d(liq.sueldo_base_ajustado),
+        descuento_ausencias=_d(liq.descuento_ausencias),
+        descuento_licencias=_d(liq.descuento_licencias),
+        descuento_atrasos=_d(liq.descuento_atrasos),
         gratificacion_legal=_d(liq.gratificacion_legal),
-        aguinaldo=_d(liq.aguinaldo),
-        bono=_d(liq.bono),
-        colacion=_d(liq.colacion),
-        movilizacion=_d(liq.movilizacion),
+        otros_haberes=[(i.concepto, _d(i.monto)) for i in liq.items.filter(tipo=LiquidacionItem.Tipo.HABER)],
         otros_no_imponibles=items_ni,
         base_imponible=_d(liq.base_imponible),
         tope_imponible_pesos=_d(liq.tope_imponible_pesos),
         base_afecta=_d(liq.base_afecta),
+        renta_tributable=_d(liq.renta_tributable),
         descuento_afp=_d(liq.descuento_afp),
         comision_afp=_d(emp.comision_afp),
         descuento_fondo_salud=_d(liq.descuento_fondo_salud),
         descuento_adicional_isapre=_d(liq.descuento_adicional_isapre),
         descuento_cesantia=_d(liq.descuento_cesantia),
         descuento_impuesto_renta=_d(liq.descuento_impuesto_renta),
-        anticipo=_d(liq.anticipo),
         otros_descuentos=items_dc,
         total_bruto=_d(liq.total_bruto),
         sueldo_liquido=_d(liq.sueldo_liquido),
+        logo_path=config.logo.path if config.logo else None,
     )
 
     try:
@@ -366,25 +388,26 @@ def liquidation_send(request, pk):
         horas_atrasos=_d(liq.horas_atrasos),
         sueldo_base=_d(liq.sueldo_base),
         sueldo_base_ajustado=_d(liq.sueldo_base_ajustado),
+        descuento_ausencias=_d(liq.descuento_ausencias),
+        descuento_licencias=_d(liq.descuento_licencias),
+        descuento_atrasos=_d(liq.descuento_atrasos),
         gratificacion_legal=_d(liq.gratificacion_legal),
-        aguinaldo=_d(liq.aguinaldo),
-        bono=_d(liq.bono),
-        colacion=_d(liq.colacion),
-        movilizacion=_d(liq.movilizacion),
+        otros_haberes=[(i.concepto, _d(i.monto)) for i in liq.items.filter(tipo=LiquidacionItem.Tipo.HABER)],
         otros_no_imponibles=items_ni,
         base_imponible=_d(liq.base_imponible),
         tope_imponible_pesos=_d(liq.tope_imponible_pesos),
         base_afecta=_d(liq.base_afecta),
+        renta_tributable=_d(liq.renta_tributable),
         descuento_afp=_d(liq.descuento_afp),
         comision_afp=_d(emp.comision_afp),
         descuento_fondo_salud=_d(liq.descuento_fondo_salud),
         descuento_adicional_isapre=_d(liq.descuento_adicional_isapre),
         descuento_cesantia=_d(liq.descuento_cesantia),
         descuento_impuesto_renta=_d(liq.descuento_impuesto_renta),
-        anticipo=_d(liq.anticipo),
         otros_descuentos=items_dc,
         total_bruto=_d(liq.total_bruto),
         sueldo_liquido=_d(liq.sueldo_liquido),
+        logo_path=config.logo.path if config.logo else None,
     )
 
     try:

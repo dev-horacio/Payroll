@@ -58,7 +58,7 @@
       <div class="card-body">
         <dl class="row mb-0">
           <dt class="col-6 text-muted small">AFP</dt><dd class="col-6">{{ empleado.nombre_afp }}</dd>
-          <dt class="col-6 text-muted small">Comisión AFP</dt><dd class="col-6">{{ empleado.comision_afp|floatformat:2 }}%</dd>
+          <dt class="col-6 text-muted small">Comisión AFP</dt><dd class="col-6">{{ comision_afp_formateada|floatformat:2 }}%</dd>
           <dt class="col-6 text-muted small">Plan ISAPRE (UF)</dt>
           <dd class="col-6">{% if empleado.tiene_isapre %}{{ empleado.valor_plan_isapre_uf }} UF{% else %}<span class="text-muted">Fonasa</span>{% endif %}</dd>
           <dt class="col-6 text-muted small">Afecto cesantía</dt>

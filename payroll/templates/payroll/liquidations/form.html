@@ -1,4 +1,5 @@
 {% extends "payroll/base.html" %}
+{% load humanize %}
 {% block title %}{{ titulo }}{% endblock %}
 {% block page_title %}{{ titulo }}{% endblock %}
 
@@ -11,6 +12,7 @@
 {% block content %}
 <form method="post" novalidate>
   {% csrf_token %}
+  {{ item_formset.management_form }}
 
   {# Non-field errors #}
   {% if form.non_field_errors %}
@@ -21,7 +23,7 @@
 
   <div class="row g-3">
 
-    {# Identificación — only shown on create #}
+    {# ── Identificación (create only) ──────────────────────────────────────── #}
     {% if is_create %}
     <div class="col-12">
       <div class="card">
@@ -48,7 +50,6 @@
       </div>
     </div>
     {% else %}
-    {# Read-only header for update #}
     <div class="col-12">
       <div class="alert alert-info py-2 mb-0">
         <i class="bi bi-info-circle me-1"></i>
@@ -58,7 +59,7 @@
     </div>
     {% endif %}
 
-    {# Asistencia #}
+    {# ── Asistencia ────────────────────────────────────────────────────────── #}
     <div class="col-md-6">
       <div class="card h-100">
         <div class="card-header fw-semibold"><i class="bi bi-calendar-check me-1"></i>Asistencia</div>
@@ -84,134 +85,294 @@
       </div>
     </div>
 
-    {# Haberes #}
+    {# ── Haberes imponibles ────────────────────────────────────────────────── #}
     <div class="col-md-6">
       <div class="card h-100">
         <div class="card-header fw-semibold"><i class="bi bi-cash me-1"></i>Haberes</div>
-        <div class="card-body">
-          <div class="row g-3">
+        <div class="card-body d-flex flex-column">
+
+          {# Fixed: sueldo base y gratificación #}
+          <div class="row g-3 mb-3">
             <div class="col-sm-6">
               <label class="form-label" for="{{ form.sueldo_base.id_for_label }}">{{ form.sueldo_base.label }}</label>
               {{ form.sueldo_base }}
               {% if form.sueldo_base.errors %}<div class="invalid-feedback d-block">{{ form.sueldo_base.errors.0 }}</div>{% endif %}
             </div>
             <div class="col-sm-6">
-              <label class="form-label" for="{{ form.gratificacion_legal.id_for_label }}">{{ form.gratificacion_legal.label }}</label>
-              {{ form.gratificacion_legal }}
-            </div>
-            <div class="col-sm-6">
-              <label class="form-label" for="{{ form.aguinaldo.id_for_label }}">{{ form.aguinaldo.label }}</label>
-              {{ form.aguinaldo }}
-            </div>
-            <div class="col-sm-6">
-              <label class="form-label" for="{{ form.bono.id_for_label }}">{{ form.bono.label }}</label>
-              {{ form.bono }}
+              <label class="form-label">Gratificación Legal</label>
+              {% if is_create %}
+                <p class="form-control-plaintext text-muted small">Se calculará al guardar</p>
+              {% else %}
+                <p class="form-control-plaintext">${{ liquidacion.gratificacion_legal|floatformat:0|intcomma }}</p>
+              {% endif %}
             </div>
           </div>
+
+          {# Dynamic HI items list #}
+          <div id="hi-list" class="mb-2">
+            {% for item_form in item_formset %}
+              {% with tv=item_form.tipo.value cv=item_form.concepto.value %}
+              {% if tv == 'HI' and cv %}
+              <div class="d-flex align-items-center gap-2 py-1 border-bottom hi-row"
+                   data-index="{{ forloop.counter0 }}">
+                {% for hidden in item_form.hidden_fields %}{{ hidden }}{% endfor %}
+                <input type="hidden" name="items-{{ forloop.counter0 }}-tipo"     value="HI">
+                <input type="hidden" name="items-{{ forloop.counter0 }}-concepto" value="{{ cv }}">
+                <input type="hidden" name="items-{{ forloop.counter0 }}-monto"    value="{{ item_form.monto.value|stringformat:'.2f' }}">
+                <input type="hidden" name="items-{{ forloop.counter0 }}-DELETE"   value="" class="delete-flag">
+                <i class="bi bi-tag text-secondary small"></i>
+                <span class="flex-grow-1 small">
+                  <span class="fw-semibold">{{ cv }}</span>
+                  <span class="text-muted ms-2">${{ item_form.monto.value|floatformat:0 }}</span>
+                </span>
+                <button type="button"
+                        class="btn btn-link btn-sm text-danger p-0"
+                        title="Eliminar"
+                        onclick="itemRemove(this.closest('.hi-row'))">
+                  <i class="bi bi-x-circle"></i>
+                </button>
+              </div>
+              {% endif %}
+              {% endwith %}
+            {% endfor %}
+          </div>
+
+          {# Add HI item #}
+          <div class="border-top pt-2 mt-auto">
+            <p class="small text-muted mb-1 fw-semibold">Agregar haber imponible</p>
+            <div class="row g-1 align-items-start">
+              <div class="col">
+                <select id="hi-select" class="form-select form-select-sm">
+                  <option value="">— Seleccione concepto —</option>
+                  <option>Aguinaldo</option>
+                  <option>Bono</option>
+                  <option>Bono Asistencia</option>
+                  <option>Bono Puntualidad</option>
+                  <option>Horas Extra</option>
+                  <option>Turno Extra</option>
+                  <option>Comisión de ventas</option>
+                  <option>Sobresueldo</option>
+                  <option value="__otro__">Otro…</option>
+                </select>
+                <input type="text" id="hi-custom"
+                       class="form-control form-control-sm mt-1 d-none"
+                       placeholder="Especifique concepto">
+              </div>
+              <div class="col-auto" style="width:130px">
+                <input type="number" id="hi-monto"
+                       class="form-control form-control-sm"
+                       placeholder="Monto $" min="1" step="1">
+              </div>
+              <div class="col-auto">
+                <button type="button"
+                        class="btn btn-outline-primary btn-sm px-2"
+                        title="Agregar"
+                        onclick="itemAdd('HI')">
+                  <i class="bi bi-plus-circle"></i>
+                </button>
+              </div>
+            </div>
+          </div>
+
         </div>
       </div>
     </div>
 
-    {# No imponibles #}
+    {# ── Haberes No Imponibles ─────────────────────────────────────────────── #}
     <div class="col-md-6">
       <div class="card h-100">
         <div class="card-header fw-semibold"><i class="bi bi-cup-hot me-1"></i>Haberes No Imponibles</div>
-        <div class="card-body">
-          <div class="row g-3 mb-3">
-            <div class="col-sm-6">
-              <label class="form-label" for="{{ form.colacion.id_for_label }}">{{ form.colacion.label }}</label>
-              {{ form.colacion }}
-            </div>
-            <div class="col-sm-6">
-              <label class="form-label" for="{{ form.movilizacion.id_for_label }}">{{ form.movilizacion.label }}</label>
-              {{ form.movilizacion }}
-            </div>
-          </div>
-          {# Formset for extra non-imponible items #}
-          {{ item_formset.management_form }}
-          {% for item_form in item_formset %}
-            {% if item_form.instance.tipo == 'NI' or not item_form.instance.pk %}
-            <div class="row g-2 align-items-end border-top pt-2 mt-2 item-row">
-              <div class="col-auto d-none">{{ item_form.tipo }}{{ item_form.id }}</div>
-              <div class="col">
-                <label class="form-label small">Concepto</label>
-                {{ item_form.concepto }}
-              </div>
-              <div class="col-auto" style="width:130px;">
-                <label class="form-label small">Monto ($)</label>
-                {{ item_form.monto }}
-              </div>
-              {% if item_form.can_delete %}
-              <div class="col-auto">
-                <div class="form-check">
-                  {{ item_form.DELETE }}
-                  <label class="form-check-label small text-danger" for="{{ item_form.DELETE.id_for_label }}">Eliminar</label>
-                </div>
+        <div class="card-body d-flex flex-column">
+
+          {# Dynamic NI items list #}
+          <div id="ni-list" class="mb-2">
+            {% for item_form in item_formset %}
+              {% with tv=item_form.tipo.value cv=item_form.concepto.value %}
+              {% if tv == 'NI' and cv %}
+              <div class="d-flex align-items-center gap-2 py-1 border-bottom ni-row"
+                   data-index="{{ forloop.counter0 }}">
+                {# Preserve hidden formset fields (id, liquidacion) #}
+                {% for hidden in item_form.hidden_fields %}{{ hidden }}{% endfor %}
+                {# Main data as hidden inputs #}
+                <input type="hidden" name="items-{{ forloop.counter0 }}-tipo"     value="NI">
+                <input type="hidden" name="items-{{ forloop.counter0 }}-concepto" value="{{ cv }}">
+                <input type="hidden" name="items-{{ forloop.counter0 }}-monto"    value="{{ item_form.monto.value|stringformat:'.2f' }}">
+                <input type="hidden" name="items-{{ forloop.counter0 }}-DELETE"   value="" class="delete-flag">
+                {# Visual row #}
+                <i class="bi bi-tag text-secondary small"></i>
+                <span class="flex-grow-1 small">
+                  <span class="fw-semibold">{{ cv }}</span>
+                  <span class="text-muted ms-2">${{ item_form.monto.value|floatformat:0 }}</span>
+                </span>
+                <button type="button"
+                        class="btn btn-link btn-sm text-danger p-0"
+                        title="Eliminar"
+                        onclick="itemRemove(this.closest('.ni-row'))">
+                  <i class="bi bi-x-circle"></i>
+                </button>
               </div>
               {% endif %}
+              {% endwith %}
+            {% endfor %}
+          </div>
+
+          {# Add NI item — combobox + monto + button #}
+          <div class="border-top pt-2 mt-auto">
+            <p class="small text-muted mb-1 fw-semibold">Agregar haber no imponible</p>
+            <div class="row g-1 align-items-start">
+              <div class="col">
+                <select id="ni-select" class="form-select form-select-sm">
+                  <option value="">— Seleccione concepto —</option>
+                  <option>Colación</option>
+                  <option>Movilización</option>
+                  <option>Asignación de zona</option>
+                  <option>Asignación de herramientas</option>
+                  <option>Asignación de vivienda</option>
+                  <option>Asignación de escolaridad</option>
+                  <option>Asignación de familiar</option>
+                  <option>Gastos de representación</option>
+                  <option>Viáticos</option>
+                  <option>Pérdida de caja</option>
+                  <option>Bono de bienestar</option>
+                  <option>Subsidio</option>
+                  <option value="__otro__">Otro…</option>
+                </select>
+                <input type="text" id="ni-custom"
+                       class="form-control form-control-sm mt-1 d-none"
+                       placeholder="Especifique concepto">
+              </div>
+              <div class="col-auto" style="width:130px">
+                <input type="number" id="ni-monto"
+                       class="form-control form-control-sm"
+                       placeholder="Monto $" min="1" step="1">
+              </div>
+              <div class="col-auto">
+                <button type="button"
+                        class="btn btn-outline-success btn-sm px-2"
+                        title="Agregar"
+                        onclick="itemAdd('NI')">
+                  <i class="bi bi-plus-circle"></i>
+                </button>
+              </div>
             </div>
-            {% endif %}
-          {% endfor %}
+          </div>
+
         </div>
       </div>
     </div>
 
-    {# Descuentos adicionales #}
+    {# ── Descuentos adicionales ────────────────────────────────────────────── #}
     <div class="col-md-6">
       <div class="card h-100">
         <div class="card-header fw-semibold"><i class="bi bi-dash-circle me-1"></i>Otros Descuentos</div>
-        <div class="card-body">   
-          <div class="row g-3 mb-3">  
-          <div class="col-sm-6">
-            <label class="form-label" for="{{ form.descuento_afp.id_for_label }}">{{ form.descuento_afp.label }}</label>
-            {{ form.descuento_afp }}
-          </div>
-          <div class="col-sm-6">
-            <label class="form-label" for="{{ form.descuento_fondo_salud.id_for_label }}">{{ form.descuento_fondo_salud.label }}</label>
-            {{ form.descuento_fondo_salud }}
-          </div>
-          <div class="col-sm-6">
-            <label class="form-label" for="{{ form.descuento_cesantia.id_for_label }}">{{ form.descuento_cesantia.label }}</label>
-            {{ form.descuento_cesantia }}
-          </div>
-          <div class="col-sm-6">
-            <label class="form-label" for="{{ form.descuento_impuesto_renta.id_for_label }}">{{ form.descuento_impuesto_renta.label }}</label>
-            {{ form.descuento_impuesto_renta }}
-          </div>
-          <div class="col-sm-6">
-            <label class="form-label" for="{{ form.anticipo.id_for_label }}">{{ form.anticipo.label }}</label>
-            {{ form.anticipo }}
-          </div>
-        </div>   
-          {# Formset for extra discount items (DC type) #}
-          {% for item_form in item_formset %}
-            {% if item_form.instance.tipo == 'DC' %}
-            <div class="row g-2 align-items-end border-top pt-2 mt-2 item-row">
-              <div class="col-auto d-none">{{ item_form.tipo }}{{ item_form.id }}</div>
-              <div class="col">
-                <label class="form-label small">Concepto</label>
-                {{ item_form.concepto }}
-              </div>
-              <div class="col-auto" style="width:130px;">
-                <label class="form-label small">Monto ($)</label>
-                {{ item_form.monto }}
-              </div>
-              {% if item_form.can_delete %}
-              <div class="col-auto">
-                <div class="form-check">
-                  {{ item_form.DELETE }}
-                  <label class="form-check-label small text-danger" for="{{ item_form.DELETE.id_for_label }}">Eliminar</label>
-                </div>
-              </div>
+        <div class="card-body d-flex flex-column">
+
+          {# Read-only legal discounts #}
+          <div class="row g-3 mb-3">
+            <div class="col-sm-6">
+              <label class="form-label">Descuento AFP</label>
+              {% if is_create %}
+                <p class="form-control-plaintext text-muted small">Se calculará al guardar</p>
+              {% else %}
+                <p class="form-control-plaintext">${{ liquidacion.descuento_afp|floatformat:0|intcomma }}</p>
               {% endif %}
             </div>
-            {% endif %}
-          {% endfor %}
+            <div class="col-sm-6">
+              <label class="form-label">Fondo de salud</label>
+              {% if is_create %}
+                <p class="form-control-plaintext text-muted small">Se calculará al guardar</p>
+              {% else %}
+                <p class="form-control-plaintext">${{ liquidacion.descuento_fondo_salud|floatformat:0|intcomma }}</p>
+              {% endif %}
+            </div>
+            <div class="col-sm-6">
+              <label class="form-label">Seguro de cesantía</label>
+              {% if is_create %}
+                <p class="form-control-plaintext text-muted small">Se calculará al guardar</p>
+              {% else %}
+                <p class="form-control-plaintext">${{ liquidacion.descuento_cesantia|floatformat:0|intcomma }}</p>
+              {% endif %}
+            </div>
+            <div class="col-sm-6">
+              <label class="form-label">Impuesto única 2ª categ.</label>
+              {% if is_create %}
+                <p class="form-control-plaintext text-muted small">Se calculará al guardar</p>
+              {% else %}
+                <p class="form-control-plaintext">${{ liquidacion.descuento_impuesto_renta|floatformat:0|intcomma }}</p>
+              {% endif %}
+            </div>
+          </div>
+
+          {# Dynamic DC items list #}
+          <div id="dc-list" class="mb-2">
+            {% for item_form in item_formset %}
+              {% with tv=item_form.tipo.value cv=item_form.concepto.value %}
+              {% if tv == 'DC' and cv %}
+              <div class="d-flex align-items-center gap-2 py-1 border-bottom dc-row"
+                   data-index="{{ forloop.counter0 }}">
+                {% for hidden in item_form.hidden_fields %}{{ hidden }}{% endfor %}
+                <input type="hidden" name="items-{{ forloop.counter0 }}-tipo"     value="DC">
+                <input type="hidden" name="items-{{ forloop.counter0 }}-concepto" value="{{ cv }}">
+                <input type="hidden" name="items-{{ forloop.counter0 }}-monto"    value="{{ item_form.monto.value|stringformat:'.2f' }}">
+                <input type="hidden" name="items-{{ forloop.counter0 }}-DELETE"   value="" class="delete-flag">
+                <i class="bi bi-tag text-secondary small"></i>
+                <span class="flex-grow-1 small">
+                  <span class="fw-semibold">{{ cv }}</span>
+                  <span class="text-muted ms-2">${{ item_form.monto.value|floatformat:0 }}</span>
+                </span>
+                <button type="button"
+                        class="btn btn-link btn-sm text-danger p-0"
+                        title="Eliminar"
+                        onclick="itemRemove(this.closest('.dc-row'))">
+                  <i class="bi bi-x-circle"></i>
+                </button>
+              </div>
+              {% endif %}
+              {% endwith %}
+            {% endfor %}
+          </div>
+
+          {# Add DC item #}
+          <div class="border-top pt-2 mt-auto">
+            <p class="small text-muted mb-1 fw-semibold">Agregar descuento adicional</p>
+            <div class="row g-1 align-items-start">
+              <div class="col">
+                <select id="dc-select" class="form-select form-select-sm">
+                  <option value="">— Seleccione concepto —</option>
+                  <option>Anticipo</option>
+                  <option>Préstamo empresa</option>
+                  <option>Seguro complementario</option>
+                  <option>Uniforme / vestuario</option>
+                  <option>Convenio médico/dental</option>
+                  <option>Descuento sindical</option>
+                  <option>Arriendo empresa</option>
+                  <option value="__otro__">Otro…</option>
+                </select>
+                <input type="text" id="dc-custom"
+                       class="form-control form-control-sm mt-1 d-none"
+                       placeholder="Especifique concepto">
+              </div>
+              <div class="col-auto" style="width:130px">
+                <input type="number" id="dc-monto"
+                       class="form-control form-control-sm"
+                       placeholder="Monto $" min="1" step="1">
+              </div>
+              <div class="col-auto">
+                <button type="button"
+                        class="btn btn-outline-danger btn-sm px-2"
+                        title="Agregar"
+                        onclick="itemAdd('DC')">
+                  <i class="bi bi-plus-circle"></i>
+                </button>
+              </div>
+            </div>
+          </div>
+
         </div>
       </div>
     </div>
 
-    {# Valor UF — only shown on create if needed #}
+    {# ── Valor UF (create only) ────────────────────────────────────────────── #}
     {% if is_create %}
     <div class="col-12" id="valor-uf-section">
       <div class="card border-warning">
@@ -227,7 +388,7 @@
               <div class="form-text">{{ form.valor_uf_input.help_text }}</div>
             </div>
             <div class="col-md-8">
-              <small class="text-muted">Si el valor UF para el período ya está registrado en Configuración → Períodos UF, déjelo en blanco.</small>
+              <small class="text-muted">Si el valor UF ya está registrado en Configuración → Períodos UF, déjelo en blanco.</small>
             </div>
           </div>
         </div>
@@ -245,4 +406,122 @@
     <a href="{% url 'payroll:liquidation-list' %}" class="btn btn-outline-secondary">Cancelar</a>
   </div>
 </form>
+
+{% block extra_js %}
+<script>
+(function () {
+  'use strict';
+
+  const mgmt = document.getElementById('id_items-TOTAL_FORMS');
+
+  function totalForms() { return parseInt(mgmt.value, 10); }
+
+  function esc(s) {
+    return String(s)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  function fmtMonto(v) {
+    return '$' + Math.round(parseFloat(v)).toLocaleString('es-CL');
+  }
+
+  // ── Remove an existing or newly added item ──────────────────────────────
+  function itemRemove(row) {
+    row.querySelector('.delete-flag').value = 'on';
+    row.style.display = 'none';
+  }
+  window.itemRemove = itemRemove;
+
+  // ── Add a new item (tipo = 'HI', 'NI' or 'DC') ────────────────────────
+  function itemAdd(tipo) {
+    const prefix   = tipo === 'HI' ? 'hi' : tipo === 'NI' ? 'ni' : 'dc';
+    const selectEl = document.getElementById(prefix + '-select');
+    const customEl = document.getElementById(prefix + '-custom');
+    const montoEl  = document.getElementById(prefix + '-monto');
+    const listEl   = document.getElementById(prefix + '-list');
+
+    // Determine concepto
+    const concepto = selectEl.value === '__otro__'
+      ? customEl.value.trim()
+      : selectEl.value;
+    const monto = montoEl.value.trim();
+
+    // Clear previous errors
+    selectEl.classList.remove('is-invalid');
+    customEl.classList.remove('is-invalid');
+    montoEl.classList.remove('is-invalid');
+
+    let valid = true;
+    if (!concepto) {
+      (selectEl.value === '__otro__' ? customEl : selectEl).classList.add('is-invalid');
+      valid = false;
+    }
+    if (!monto || parseFloat(monto) < 1) {
+      montoEl.classList.add('is-invalid');
+      valid = false;
+    }
+    if (!valid) return;
+
+    // Claim next form index
+    const idx = totalForms();
+    mgmt.value = idx + 1;
+
+    const rowCls = tipo === 'HI' ? 'hi-row' : tipo === 'NI' ? 'ni-row' : 'dc-row';
+    const row = document.createElement('div');
+    row.className = `d-flex align-items-center gap-2 py-1 border-bottom ${rowCls}`;
+    row.dataset.index = idx;
+    row.innerHTML =
+      `<input type="hidden" name="items-${idx}-tipo"     value="${tipo}">` +
+      `<input type="hidden" name="items-${idx}-concepto" value="${esc(concepto)}">` +
+      `<input type="hidden" name="items-${idx}-monto"    value="${parseFloat(monto).toFixed(2)}">` +
+      `<input type="hidden" name="items-${idx}-DELETE"   value="" class="delete-flag">` +
+      `<i class="bi bi-tag text-secondary small"></i>` +
+      `<span class="flex-grow-1 small">` +
+        `<span class="fw-semibold">${esc(concepto)}</span>` +
+        `<span class="text-muted ms-2">${fmtMonto(monto)}</span>` +
+      `</span>` +
+      `<button type="button" class="btn btn-link btn-sm text-danger p-0" title="Eliminar"` +
+        ` onclick="itemRemove(this.closest('.hi-row,.ni-row,.dc-row'))">` +
+        `<i class="bi bi-x-circle"></i>` +
+      `</button>`;
+
+    listEl.appendChild(row);
+
+    // Reset inputs
+    selectEl.value = '';
+    customEl.value = '';
+    customEl.classList.add('d-none');
+    montoEl.value = '';
+    selectEl.focus();
+  }
+  window.itemAdd = itemAdd;
+
+  // ── "Otro" visibility toggles ───────────────────────────────────────────
+  document.getElementById('hi-select').addEventListener('change', function () {
+    document.getElementById('hi-custom').classList.toggle('d-none', this.value !== '__otro__');
+  });
+  document.getElementById('ni-select').addEventListener('change', function () {
+    document.getElementById('ni-custom').classList.toggle('d-none', this.value !== '__otro__');
+  });
+  document.getElementById('dc-select').addEventListener('change', function () {
+    document.getElementById('dc-custom').classList.toggle('d-none', this.value !== '__otro__');
+  });
+
+  // ── Enter key on monto fields triggers Add ──────────────────────────────
+  document.getElementById('hi-monto').addEventListener('keydown', function (e) {
+    if (e.key === 'Enter') { e.preventDefault(); itemAdd('HI'); }
+  });
+  document.getElementById('ni-monto').addEventListener('keydown', function (e) {
+    if (e.key === 'Enter') { e.preventDefault(); itemAdd('NI'); }
+  });
+  document.getElementById('dc-monto').addEventListener('keydown', function (e) {
+    if (e.key === 'Enter') { e.preventDefault(); itemAdd('DC'); }
+  });
+
+})();
+</script>
+{% endblock %}
 {% endblock %}
